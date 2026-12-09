@@ -1,0 +1,243 @@
+/**
+ * StudyFlow - AI Study Assistant Cloudflare Worker Proxy
+ * 
+ * Secure proxy to call Google Gemini API with env.GEMINI_API_KEY.
+ * Set GEMINI_API_KEY in Cloudflare Worker Settings > Variables & Secrets.
+ * 
+ * Method: POST
+ */
+
+// Preferred model candidate order for Google Gemini API
+const KNOWN_MODELS = [
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-exp',
+  'gemini-1.5-flash-latest',
+  'gemini-1.5-flash',
+  'gemini-1.5-flash-002',
+  'gemini-1.5-flash-001',
+  'gemini-1.5-pro-latest',
+  'gemini-1.5-pro',
+];
+
+async function getAvailableModels(apiKey) {
+  try {
+    const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`;
+    const res = await fetch(listUrl, {
+      headers: { 'x-goog-api-key': apiKey }
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.models)) {
+        const supported = data.models
+          .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+          .map(m => m.name.replace(/^models\//, ''));
+
+        if (supported.length > 0) {
+          supported.sort((a, b) => {
+            const aFlash = a.includes('flash') ? 0 : 1;
+            const bFlash = b.includes('flash') ? 0 : 1;
+            return aFlash - bFlash;
+          });
+          return supported;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[AI Proxy] Model discovery error:', err.message);
+  }
+  return KNOWN_MODELS;
+}
+
+// System prompt as specified in requirements
+const SYSTEM_PROMPT =
+  "You are a study planner for a student. You receive the student's schedule as JSON and a request. Reply ONLY with valid JSON in the required format. Do not overlap with school hours, hobbies, or existing tasks. Keep daily study load realistic and include breaks. Write task titles in the same language as the student's request.";
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+export default {
+  async fetch(request, env, ctx) {
+    // 1. CORS Configuration
+    const allowedOrigin = env.ALLOWED_ORIGIN || '*';
+    const requestOrigin = request.headers.get('Origin') || '';
+
+    const corsOrigin = (allowedOrigin === '*' || allowedOrigin === requestOrigin)
+      ? (requestOrigin || allowedOrigin)
+      : allowedOrigin;
+
+    const corsHeaders = {
+      'Access-Control-Allow-Origin': corsOrigin,
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Max-Age': '86400',
+    };
+
+    // Handle preflight OPTIONS
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+
+    // Only allow POST
+    if (request.method !== 'POST') {
+      return new Response(JSON.stringify({ error: 'METHOD_NOT_ALLOWED', message: 'Only POST allowed' }), {
+        status: 405,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      });
+    }
+
+    // Verify Origin if strict domain is specified
+    if (allowedOrigin !== '*' && requestOrigin && requestOrigin !== allowedOrigin) {
+      return new Response(JSON.stringify({ error: 'CORS_FORBIDDEN', message: 'Requests from this origin are not allowed.' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      });
+    }
+
+    // 2. Validate API Key from environment variable
+    const apiKey = env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return new Response(JSON.stringify({
+        error: 'CONFIG_ERROR',
+        message: 'GEMINI_API_KEY secret is not configured in Worker environment variables.'
+      }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      });
+    }
+
+    // 3. Extract request payload
+    let body = {};
+    try {
+      body = await request.json();
+    } catch (e) {
+      return new Response(JSON.stringify({ error: 'BAD_REQUEST', message: 'Invalid JSON payload' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      });
+    }
+
+    const userRequest = body.request || body.prompt || body.message || '';
+    const studentSchedule = body.schedule || {};
+
+    if (!userRequest.trim()) {
+      return new Response(JSON.stringify({ error: 'BAD_REQUEST', message: 'Request text is required.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      });
+    }
+
+    // 4. Construct Prompt
+    const userContent = `Student's Schedule & Context (JSON):
+${JSON.stringify(studentSchedule, null, 2)}
+
+Student Request:
+${userRequest}
+
+Remember:
+Reply ONLY with valid JSON in this exact structure:
+{
+  "tasks": [
+    {
+      "title": "Task title (in the language of the student's request)",
+      "day": "YYYY-MM-DD",
+      "start_time": "HH:MM",
+      "duration_minutes": 60,
+      "subject": "Subject name"
+    }
+  ]
+}`;
+
+    const geminiPayload = {
+      system_instruction: {
+        parts: [{ text: SYSTEM_PROMPT }]
+      },
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: userContent }]
+        }
+      ],
+      generationConfig: {
+        responseMimeType: 'application/json'
+      }
+    };
+
+    // 5. Call Gemini API across candidate models with automatic fallback
+    let lastStatus = 500;
+    let lastError = null;
+
+    const candidateModels = await getAvailableModels(apiKey);
+
+    for (const model of candidateModels) {
+      const endpointUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const maxRetries = 2;
+
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(endpointUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            },
+            body: JSON.stringify(geminiPayload),
+          });
+
+          lastStatus = response.status;
+
+          // Success!
+          if (response.ok) {
+            const resultData = await response.json();
+            const rawText = resultData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+            return new Response(JSON.stringify({ rawText, model }), {
+              status: 200,
+              headers: { 'Content-Type': 'application/json', ...corsHeaders },
+            });
+          }
+
+          // 503: retry with backoff
+          if (response.status === 503 && attempt < maxRetries) {
+            const backoffMs = 1000 * Math.pow(2, attempt);
+            await sleep(backoffMs);
+            continue;
+          }
+
+          // 429: Rate limit on this model - break to try next model
+          if (response.status === 429) {
+            lastError = 'RATE_LIMIT_EXCEEDED';
+            break;
+          }
+
+          // 404 or other non-ok: Model deprecated/not available - break to next model
+          const errText = await response.text();
+          lastError = errText;
+          break;
+        } catch (err) {
+          lastError = err.message;
+          if (attempt < maxRetries) {
+            await sleep(1000 * Math.pow(2, attempt));
+            continue;
+          }
+        }
+      }
+    }
+
+    if (lastStatus === 429 || lastError === 'RATE_LIMIT_EXCEEDED') {
+      return new Response(JSON.stringify({
+        error: 'RATE_LIMIT_EXCEEDED',
+        message: 'Too many requests right now, please try again in a minute'
+      }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      });
+    }
+
+    return new Response(JSON.stringify({
+      error: 'PROXY_REQUEST_FAILED',
+      message: lastError || 'Failed to contact AI models after trying all candidate fallbacks.'
+    }), {
+      status: lastStatus || 500,
+      headers: { 'Content-Type': 'application/json', ...corsHeaders },
+    });
+  }
+};

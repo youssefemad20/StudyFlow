@@ -1,0 +1,15 @@
+{
+  "name": "StudyFlow",
+  "short_name": "StudyFlow",
+  "description": "Student life organizer",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#C8372D",
+  "icons": [
+    {"src": "icons/studyflow-icon-icon.svg", "sizes": "any", "type": "image/svg+xml"},
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}
