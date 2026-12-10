@@ -65,6 +65,37 @@
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
 
+  function recurrenceLabel(item) {
+    const rule = window.recurrence
+      ? window.recurrence.normalizeRecurrence(item)
+      : { freq: 'weekly', interval: 1 };
+    switch (rule.freq) {
+      case 'none': return t('once');
+      case 'daily':
+        return rule.interval > 1 ? t('repeat.everyNDays', { n: rule.interval }) : t('daily');
+      case 'monthly':
+        return rule.interval > 1 ? t('repeat.everyNMonths', { n: rule.interval }) : t('monthly');
+      case 'yearly':
+        return rule.interval > 1 ? t('repeat.everyNYears', { n: rule.interval }) : t('yearly');
+      case 'weekly':
+      default:
+        if (rule.interval === 2) return t('biweekly');
+        if (rule.interval > 1) return t('repeat.everyNWeeks', { n: rule.interval });
+        return t('weekly');
+    }
+  }
+
+  function recurrenceSuffix(item) {
+    const rule = window.recurrence
+      ? window.recurrence.normalizeRecurrence(item)
+      : { freq: 'weekly', interval: 1 };
+    if (rule.freq === 'none' && (item.date || rule.startDate)) return ` (${item.date || rule.startDate})`;
+    if (rule.freq === 'weekly' && rule.interval === 2 && rule.startDate) return ` (${rule.startDate})`;
+    if (rule.end && rule.end.type === 'until' && rule.end.until) return ` → ${rule.end.until}`;
+    if (rule.end && rule.end.type === 'count') return ` ×${rule.end.count}`;
+    return '';
+  }
+
   /** Collect all events for a given day key */
   function getEventsForDay(dayKey, data, dateStr) {
     const events = [];
@@ -96,14 +127,17 @@
       if (seenLessons.has(lessonKey)) return;
       seenLessons.add(lessonKey);
       if (occursOn(l, dateStr)) {
+        const occ = window.state && window.state._occurrenceFor
+          ? window.state._occurrenceFor(l, dateStr) : l;
         events.push({
           type: 'lesson',
-          label: l.name || l.subject || 'Lesson',
-          start: l.start,
-          end:   l.end,
-          location: l.location || '',
-          id: l.id,
-          raw: l,
+          label: occ.name || occ.subject || 'Lesson',
+          start: occ.start,
+          end:   occ.end,
+          location: occ.location || '',
+          id: occ.id,
+          occurrenceDate: dateStr,
+          raw: occ,
         });
       }
     });
@@ -111,14 +145,17 @@
     // Hobbies
     (data.hobbies || []).forEach(h => {
       if (occursOn(h, dateStr)) {
+        const occ = window.state && window.state._occurrenceFor
+          ? window.state._occurrenceFor(h, dateStr) : h;
         events.push({
           type: 'hobby',
-          label: h.name,
-          start: h.start,
-          end:   h.end,
+          label: occ.name,
+          start: occ.start,
+          end:   occ.end,
           location: '',
-          id: h.id,
-          raw: h,
+          id: occ.id,
+          occurrenceDate: dateStr,
+          raw: occ,
         });
       }
     });
@@ -374,7 +411,7 @@
       <div class="lesson-row flex items-center gap-2 py-2 border-t border-gray-100 dark:border-gray-700">
         <div class="flex-1 text-sm">
           <span class="font-semibold">${subjectLabel}</span>
-          <span class="text-gray-500 ml-2">${dayName} ${window.components.formatTimeRange(l.start, l.end)} · ${t(l.recurrence || 'weekly')}${l.recurrence === 'biweekly' && l.startDate ? ` (${l.startDate})` : l.recurrence === 'once' && l.date ? ` (${l.date})` : ''}</span>
+          <span class="text-gray-500 ml-2">${dayName} ${window.components.formatTimeRange(l.start, l.end)} · ${recurrenceLabel(l)}${recurrenceSuffix(l)}</span>
           ${l.location ? `<span class="text-gray-400 ml-1 text-xs">📍${l.location}</span>` : ''}
         </div>
         <button class="text-indigo-500 hover:text-indigo-700 text-sm px-2"
@@ -391,7 +428,7 @@
       <div class="hobby-row flex items-center gap-2 py-2 border-t border-gray-100 dark:border-gray-700">
         <div class="flex-1 text-sm">
           <span class="font-semibold">${h.name}</span>
-          <span class="text-gray-500 ml-2">${dayName} ${window.components.formatTimeRange(h.start, h.end)} · ${t(h.recurrence || 'weekly')}${h.recurrence === 'biweekly' && h.startDate ? ` (${h.startDate})` : h.recurrence === 'once' && h.date ? ` (${h.date})` : ''}</span>
+          <span class="text-gray-500 ml-2">${dayName} ${window.components.formatTimeRange(h.start, h.end)} · ${recurrenceLabel(h)}${recurrenceSuffix(h)}</span>
         </div>
         <button class="text-indigo-500 hover:text-indigo-700 text-sm px-2"
                 onclick="scheduleUI._editHobby('${h.id}')">✏️</button>

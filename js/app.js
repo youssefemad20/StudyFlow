@@ -97,6 +97,11 @@
   function init() {
     initServiceWorker();
     registerUIModules();
+    // Touch storage once at startup so schema migrations (and their backup)
+    // run before any view renders.
+    if (window.storage && typeof window.storage.getAll === 'function') {
+      window.storage.getAll();
+    }
     applyInitialSettings();
 
     const data = (window.storage && window.storage.getAll()) || {};

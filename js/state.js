@@ -39,16 +39,31 @@
 
   function occursOn(item, dateStr) {
     if (!item || !dateStr) return false;
+    if (window.recurrence && typeof window.recurrence.occursOn === 'function') {
+      return window.recurrence.occursOn(item, dateStr);
+    }
+    // Legacy fallback (only used if recurrence.js failed to load).
     if ((item.recurrence || 'weekly') === 'once') return item.date === dateStr;
-
     const date = new Date(`${dateStr}T12:00:00`);
     if (Number.isNaN(date.getTime()) || item.day !== dayName(date)) return false;
     if (item.recurrence !== 'biweekly' || !item.startDate) return true;
-
     const startDate = new Date(`${item.startDate}T12:00:00`);
     if (Number.isNaN(startDate.getTime()) || date < startDate) return false;
-    const daysBetween = Math.round((date - startDate) / 86400000);
-    return daysBetween % 14 === 0;
+    return Math.round((date - startDate) / 86400000) % 14 === 0;
+  }
+
+  function occurrenceFor(item, dateStr) {
+    if (window.recurrence && typeof window.recurrence.occurrenceFor === 'function') {
+      return window.recurrence.occurrenceFor(item, dateStr);
+    }
+    return { ...item, occurrenceDate: dateStr, date: dateStr };
+  }
+
+  function expandOccurrences(item, from, to, opts) {
+    if (window.recurrence && typeof window.recurrence.expandOccurrences === 'function') {
+      return window.recurrence.expandOccurrences(item, from, to, opts);
+    }
+    return [];
   }
 
   // ─── Reactive current state ──────────────────────────────────────────────────
@@ -176,12 +191,13 @@
       if (seenLessons.has(lessonKey)) return;
       seenLessons.add(lessonKey);
       if (occursOn(lesson, dateStr)) {
-        const subject = getSubjectById(lesson.subjectId || lesson.subject);
+        const occurrence = occurrenceFor(lesson, dateStr);
+        const subject = getSubjectById(occurrence.subjectId || occurrence.subject);
         items.push({
-          ...lesson,
+          ...occurrence,
           type: 'lesson',
-          label: subject ? subject.name : (lesson.subject || 'Lesson'),
-          color: getSubjectColor(lesson.subjectId || lesson.subject),
+          label: occurrence.name || (subject ? subject.name : (occurrence.subject || 'Lesson')),
+          color: getSubjectColor(occurrence.subjectId || occurrence.subject),
         });
       }
     });
@@ -189,10 +205,11 @@
     // Hobbies
     (data.hobbies || []).forEach(hobby => {
       if (occursOn(hobby, dateStr)) {
+        const occurrence = occurrenceFor(hobby, dateStr);
         items.push({
-          ...hobby,
+          ...occurrence,
           type: 'hobby',
-          label: hobby.name,
+          label: occurrence.name,
           color: 'var(--color-secondary)',
         });
       }
@@ -351,6 +368,8 @@
     _fromMinutes: fromMinutes,
     _dayName: dayName,
     _occursOn: occursOn,
+    _occurrenceFor: occurrenceFor,
+    _expandOccurrences: expandOccurrences,
     _getItemsForDate: getItemsForDate,
   };
 

@@ -67,18 +67,22 @@
     allLessons.filter(l => window.state && window.state._occursOn
       ? window.state._occursOn(l, todayISO())
       : l.day === day).forEach(l => {
-      const subj = (data.subjects || []).find(s => s.id === l.subjectId || s.name === l.subject);
-      const subjName = subj ? ((window.curriculum && window.curriculum.subjectDisplayName(subj, lang)) || subj.name) : (l.subject || 'Lesson');
-      const label = l.name || subjName;
+      const occ = window.state && window.state._occurrenceFor
+        ? window.state._occurrenceFor(l, todayISO()) : l;
+      const subj = (data.subjects || []).find(s => s.id === occ.subjectId || s.name === occ.subject);
+      const subjName = subj ? ((window.curriculum && window.curriculum.subjectDisplayName(subj, lang)) || subj.name) : (occ.subject || 'Lesson');
+      const label = occ.name || subjName;
       const color = subj ? subj.color : 'var(--color-secondary)';
-      events.push({ type: 'lesson', label, start: l.start, end: l.end, color });
+      events.push({ type: 'lesson', label, start: occ.start, end: occ.end, color });
     });
 
     // Hobbies for today
     (data.hobbies || []).filter(h => window.state && window.state._occursOn
       ? window.state._occursOn(h, todayISO())
       : h.day === day).forEach(h => {
-      events.push({ type: 'hobby', label: h.name, start: h.start, end: h.end, color: 'var(--color-secondary)' });
+      const occ = window.state && window.state._occurrenceFor
+        ? window.state._occurrenceFor(h, todayISO()) : h;
+      events.push({ type: 'hobby', label: occ.name, start: occ.start, end: occ.end, color: 'var(--color-secondary)' });
     });
 
     // Study sessions for today

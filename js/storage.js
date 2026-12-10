@@ -7,11 +7,13 @@
   'use strict';
 
   const DATA_KEY = 'studyflow_v1';
+  const BACKUP_KEY = 'studyflow_v1_backup_pre_recurrence';
 
   // ── Default Data Shape ────────────────────────────────────────────────────
   function defaultData() {
     return {
       version: 1,
+      schemaVersion: 1,
       settings: {
         lang: 'en',
         theme: 'light',
@@ -93,6 +95,20 @@
       const parsed = JSON.parse(raw);
       // Merge with defaults to ensure new keys exist after updates
       const data = deepMerge(defaultData(), parsed);
+
+      // Migrate legacy recurrence strings to the unified object model.
+      // Back up the untouched payload first, then persist once (idempotent).
+      if (window.recurrence && typeof window.recurrence.migrateData === 'function') {
+        const result = window.recurrence.migrateData(data);
+        if (result.changed) {
+          try {
+            if (!localStorage.getItem(BACKUP_KEY)) localStorage.setItem(BACKUP_KEY, raw);
+            localStorage.setItem(DATA_KEY, JSON.stringify(data));
+          } catch (e) {
+            console.warn('[storage] recurrence migration persist failed', e);
+          }
+        }
+      }
       const palette = [
         'var(--color-primary)',
         'var(--color-secondary)',

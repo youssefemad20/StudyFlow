@@ -1,5 +1,5 @@
 // StudyFlow Service Worker
-const CACHE_NAME = 'studyflow-v16';
+const CACHE_NAME = 'studyflow-v17';
 
 const LOCAL_ASSETS = [
   './',
@@ -10,6 +10,7 @@ const LOCAL_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './js/i18n.js',
+  './js/recurrence.js',
   './js/storage.js',
   './js/curriculum.js',
   './js/state.js',
