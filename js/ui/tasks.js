@@ -150,7 +150,7 @@
     const done      = task.done;
     const badge     = priorityBadge(task.priority || 'low');
     const pill      = subjectPill(task.subjectId || task.subject, subjects);
-    const timeLabel = task.time ? `<span class="text-xs text-gray-400 dark:text-gray-500">🕐 ${task.time}</span>` : '';
+    const timeLabel = task.time ? `<span class="text-xs text-gray-400 dark:text-gray-500">🕐 ${window.components.formatTime(task.time)}</span>` : '';
 
     return `
       <div class="task-row flex items-center gap-3 p-3 rounded-xl border border-transparent
@@ -257,8 +257,7 @@
               </div>
               <div>
                 <label class="block text-sm font-medium mb-1">${t('time') || 'Time'}</label>
-                <input type="time" id="task-modal-time"
-                       class="w-full border rounded-xl px-3 py-2.5 dark:bg-gray-800 dark:border-gray-600">
+                ${window.components.timePicker('task-modal-time', '', { optional: true, label: t('time') || 'Time' })}
               </div>
             </div>
             <!-- Priority -->
@@ -395,7 +394,7 @@
     document.getElementById('task-modal-title-input').value  = '';
     document.getElementById('task-modal-subject').value      = '';
     document.getElementById('task-modal-date').value         = todayStr();
-    document.getElementById('task-modal-time').value         = '';
+    window.components.setTimePicker('task-modal-time', '');
     document.getElementById('task-modal-notes').value        = '';
     document.getElementById('task-modal-delete-btn').classList.add('hidden');
     document.getElementById('task-modal-error')?.classList.add('hidden');
@@ -419,7 +418,7 @@
     document.getElementById('task-modal-title-input').value          = task.title;
     document.getElementById('task-modal-subject').value              = task.subjectId || task.subject || '';
     document.getElementById('task-modal-date').value                 = task.date || '';
-    document.getElementById('task-modal-time').value                 = task.time || '';
+    window.components.setTimePicker('task-modal-time', task.time || '');
     document.getElementById('task-modal-notes').value                = task.notes || '';
     document.getElementById('task-modal-delete-btn').classList.remove('hidden');
     document.getElementById('task-modal-error')?.classList.add('hidden');

@@ -191,7 +191,7 @@
                 <div class="text-sm font-bold font-display text-[var(--text-base)] dark:text-[var(--color-cream)] flex items-center gap-2">
                   <span>🗓️</span>
                   <span>${formattedDate}</span>
-                  ${exam.time ? `<span class="text-xs font-normal text-[var(--text-muted)] dark:text-[var(--text-muted)]">⏰ ${exam.time}</span>` : ''}
+                  ${exam.time ? `<span class="text-xs font-normal text-[var(--text-muted)] dark:text-[var(--text-muted)]">⏰ ${window.components.formatTime(exam.time)}</span>` : ''}
                 </div>
                 ${exam.location ? `
                   <div class="text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)] flex items-center gap-1.5">
@@ -372,7 +372,7 @@
                   </span>
                 </div>
                 <div class="text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)] font-medium">
-                  ⏰ ${sess.start} – ${sess.end}
+                  ⏰ ${window.components.formatTimeRange(sess.start, sess.end)}
                 </div>
                 ${conflictWarning}
               </div>
@@ -597,8 +597,7 @@
             <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
               ${t('exams_field_time')} ${t('lbl_optional')}
             </label>
-            <input type="time" id="exam-time" value="09:00"
-              class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            ${window.components.timePicker('exam-time', '09:00', { optional: true, label: t('exams_field_time') })}
           </div>
         </div>
 
@@ -730,8 +729,7 @@
             <label class="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">
               ${t('exams_field_time')}
             </label>
-            <input type="time" id="edit-exam-time" value="${exam.time || ''}"
-              class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            ${window.components.timePicker('edit-exam-time', exam.time || '', { optional: true, label: t('exams_field_time') })}
           </div>
         </div>
 

@@ -87,13 +87,10 @@
 
   function formatTimeDisplay(hhmm) {
     if (!hhmm) return '';
-    try {
-      const [h, m] = hhmm.split(':').map(Number);
-      const locale = getLang() === 'ar' ? 'ar-EG' : 'en-US';
-      return new Date(1970, 0, 1, h, m).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-    } catch {
-      return hhmm;
+    if (window.components && window.components.formatTime) {
+      return window.components.formatTime(hhmm);
     }
+    return hhmm;
   }
 
   function uid(prefix = 'ai_') {

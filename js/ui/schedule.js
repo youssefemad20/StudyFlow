@@ -162,7 +162,7 @@
            data-id="${item.id || ''}" data-type="${type}"
            onclick="scheduleUI._onCardClick(this)">
         <div class="font-semibold truncate">${item.label}</div>
-        <div class="opacity-80">${item.start}–${item.end}${loc}</div>
+        <div class="opacity-80">${window.components.formatTimeRange(item.start, item.end)}${loc}</div>
       </div>`;
   }
 
@@ -307,7 +307,7 @@
              data-id="${ev.id || ''}" data-type="${ev.type}"
              onclick="scheduleUI._onCardClick(this)">
           <div class="font-semibold text-sm truncate">${ev.label}</div>
-          <div class="text-xs opacity-80">${ev.start}–${ev.end} ${loc}</div>
+          <div class="text-xs opacity-80">${window.components.formatTimeRange(ev.start, ev.end)} ${loc}</div>
         </div>`;
     });
 
@@ -343,14 +343,16 @@
                    onchange="scheduleUI._toggleSchoolDay('${key}', this.checked)">
           </td>
           <td class="py-2">
-            <input type="time" value="${d.start || '08:00'}"
-                   class="border rounded px-2 py-1 text-sm dark:bg-gray-800 dark:border-gray-600"
-                   onchange="scheduleUI._setSchoolTime('${key}', 'start', this.value)">
+            ${window.components.timePicker(`school-start-${key}`, d.start || '08:00', {
+              label: t('startTime') || 'Start',
+              inputAttrs: `onchange="scheduleUI._setSchoolTime('${key}', 'start', this.value)"`
+            })}
           </td>
           <td class="py-2">
-            <input type="time" value="${d.end || '14:00'}"
-                   class="border rounded px-2 py-1 text-sm dark:bg-gray-800 dark:border-gray-600"
-                   onchange="scheduleUI._setSchoolTime('${key}', 'end', this.value)">
+            ${window.components.timePicker(`school-end-${key}`, d.end || '14:00', {
+              label: t('endTime') || 'End',
+              inputAttrs: `onchange="scheduleUI._setSchoolTime('${key}', 'end', this.value)"`
+            })}
           </td>
         </tr>`;
     }).join('');
@@ -372,7 +374,7 @@
       <div class="lesson-row flex items-center gap-2 py-2 border-t border-gray-100 dark:border-gray-700">
         <div class="flex-1 text-sm">
           <span class="font-semibold">${subjectLabel}</span>
-          <span class="text-gray-500 ml-2">${dayName} ${l.start}–${l.end} · ${t(l.recurrence || 'weekly')}${l.recurrence === 'biweekly' && l.startDate ? ` (${l.startDate})` : l.recurrence === 'once' && l.date ? ` (${l.date})` : ''}</span>
+          <span class="text-gray-500 ml-2">${dayName} ${window.components.formatTimeRange(l.start, l.end)} · ${t(l.recurrence || 'weekly')}${l.recurrence === 'biweekly' && l.startDate ? ` (${l.startDate})` : l.recurrence === 'once' && l.date ? ` (${l.date})` : ''}</span>
           ${l.location ? `<span class="text-gray-400 ml-1 text-xs">📍${l.location}</span>` : ''}
         </div>
         <button class="text-indigo-500 hover:text-indigo-700 text-sm px-2"
@@ -389,7 +391,7 @@
       <div class="hobby-row flex items-center gap-2 py-2 border-t border-gray-100 dark:border-gray-700">
         <div class="flex-1 text-sm">
           <span class="font-semibold">${h.name}</span>
-          <span class="text-gray-500 ml-2">${dayName} ${h.start}–${h.end} · ${t(h.recurrence || 'weekly')}${h.recurrence === 'biweekly' && h.startDate ? ` (${h.startDate})` : h.recurrence === 'once' && h.date ? ` (${h.date})` : ''}</span>
+          <span class="text-gray-500 ml-2">${dayName} ${window.components.formatTimeRange(h.start, h.end)} · ${t(h.recurrence || 'weekly')}${h.recurrence === 'biweekly' && h.startDate ? ` (${h.startDate})` : h.recurrence === 'once' && h.date ? ` (${h.date})` : ''}</span>
         </div>
         <button class="text-indigo-500 hover:text-indigo-700 text-sm px-2"
                 onclick="scheduleUI._editHobby('${h.id}')">✏️</button>
@@ -478,11 +480,11 @@
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-sm font-medium mb-1">${t('startTime') || 'Start'}</label>
-                <input type="time" id="lesson-start" class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
+                ${window.components.timePicker('lesson-start', '16:00', { label: t('startTime') || 'Start' })}
               </div>
               <div>
                 <label class="block text-sm font-medium mb-1">${t('endTime') || 'End'}</label>
-                <input type="time" id="lesson-end" class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
+                ${window.components.timePicker('lesson-end', '17:00', { label: t('endTime') || 'End' })}
               </div>
             </div>
             <div>
@@ -532,11 +534,11 @@
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-sm font-medium mb-1">${t('startTime') || 'Start'}</label>
-                <input type="time" id="hobby-start" class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
+                ${window.components.timePicker('hobby-start', '18:00', { label: t('startTime') || 'Start' })}
               </div>
               <div>
                 <label class="block text-sm font-medium mb-1">${t('endTime') || 'End'}</label>
-                <input type="time" id="hobby-end" class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
+                ${window.components.timePicker('hobby-end', '19:00', { label: t('endTime') || 'End' })}
               </div>
             </div>
             <div id="hobby-conflict-warning" class="hidden bg-amber-50 dark:bg-amber-950 border border-amber-300 rounded-lg p-3 text-sm text-amber-700 dark:text-amber-300">
@@ -688,8 +690,8 @@
         document.getElementById('lesson-id').value         = lesson.id;
         document.getElementById('lesson-subject').value    = lesson.subject || '';
         document.getElementById('lesson-day').value        = lesson.day;
-        document.getElementById('lesson-start').value      = lesson.start;
-        document.getElementById('lesson-end').value        = lesson.end;
+        window.components.setTimePicker('lesson-start', lesson.start);
+        window.components.setTimePicker('lesson-end', lesson.end);
         document.getElementById('lesson-location').value   = lesson.location || '';
         document.getElementById('lesson-recurrence').value = lesson.recurrence || 'weekly';
         document.getElementById('lesson-recurrence-date').value = lesson.recurrence === 'once'
@@ -700,8 +702,8 @@
     } else {
       document.getElementById('lesson-id').value       = '';
       document.getElementById('lesson-subject').value  = '';
-      document.getElementById('lesson-start').value    = '';
-      document.getElementById('lesson-end').value      = '';
+      window.components.setTimePicker('lesson-start', '16:00');
+      window.components.setTimePicker('lesson-end', '17:00');
       document.getElementById('lesson-location').value = '';
       document.getElementById('lesson-recurrence').value = 'weekly';
       document.getElementById('lesson-recurrence-date').value = '';
@@ -814,8 +816,8 @@
         document.getElementById('hobby-id').value    = hobby.id;
         document.getElementById('hobby-name').value  = hobby.name;
         document.getElementById('hobby-day').value   = hobby.day;
-        document.getElementById('hobby-start').value = hobby.start;
-        document.getElementById('hobby-end').value   = hobby.end;
+        window.components.setTimePicker('hobby-start', hobby.start);
+        window.components.setTimePicker('hobby-end', hobby.end);
         document.getElementById('hobby-recurrence').value = hobby.recurrence || 'weekly';
         document.getElementById('hobby-recurrence-date').value = hobby.recurrence === 'once'
           ? hobby.date || ''
@@ -825,8 +827,8 @@
     } else {
       document.getElementById('hobby-id').value    = '';
       document.getElementById('hobby-name').value  = '';
-      document.getElementById('hobby-start').value = '';
-      document.getElementById('hobby-end').value   = '';
+      window.components.setTimePicker('hobby-start', '18:00');
+      window.components.setTimePicker('hobby-end', '19:00');
       document.getElementById('hobby-recurrence').value = 'weekly';
       document.getElementById('hobby-recurrence-date').value = '';
       document.getElementById('hobby-modal-title').textContent = t('addHobby') || 'Add Hobby';
@@ -915,7 +917,7 @@
       content.innerHTML = `
         <h4 class="font-bold text-lg mb-3">${item.label || item.title || item.name || ''}</h4>
         <p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('type') || 'Type'}:</strong> ${type}</p>
-        ${item.start ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('time') || 'Time'}:</strong> ${item.start}–${item.end}</p>` : ''}
+          ${item.start ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('time') || 'Time'}:</strong> ${window.components.formatTimeRange(item.start, item.end)}</p>` : ''}
         ${item.location ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('location') || 'Location'}:</strong> ${item.location}</p>` : ''}
         ${item.notes ? `<p class="text-sm text-gray-600 dark:text-gray-400 mt-2">${item.notes}</p>` : ''}`;
     } else {

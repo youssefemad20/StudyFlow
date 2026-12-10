@@ -411,11 +411,9 @@
                 <span class="text-xs text-gray-600 dark:text-gray-400">${cfg.going ? t('schedule.going') : t('schedule.notGoing')}</span>
               </label>
               <div class="time-inputs flex items-center gap-1 shrink-0 ${cfg.going ? '' : 'opacity-0 pointer-events-none'}" data-day="${day}">
-                <input type="time" class="start-time text-xs px-2 py-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                  value="${cfg.start}" data-day="${day}" />
+                ${window.components.timePicker(`ob-sched-start-${day}`, cfg.start, { label: t('startTime') })}
                 <span class="text-xs text-gray-400">–</span>
-                <input type="time" class="end-time text-xs px-2 py-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                  value="${cfg.end}" data-day="${day}" />
+                ${window.components.timePicker(`ob-sched-end-${day}`, cfg.end, { label: t('endTime') })}
               </div>
             </div>`;
         }).join('')}
@@ -449,10 +447,10 @@
         if (timeInputs) { timeInputs.classList.toggle('opacity-0', !going); timeInputs.classList.toggle('pointer-events-none', !going); }
       });
 
-      document.querySelector(`.start-time[data-day="${day}"]`)?.addEventListener('change', e => {
+      document.getElementById(`ob-sched-start-${day}`)?.addEventListener('change', e => {
         _data.schedule[day] = { ...(_data.schedule[day] || {}), start: e.target.value };
       });
-      document.querySelector(`.end-time[data-day="${day}"]`)?.addEventListener('change', e => {
+      document.getElementById(`ob-sched-end-${day}`)?.addEventListener('change', e => {
         _data.schedule[day] = { ...(_data.schedule[day] || {}), end: e.target.value };
       });
     });
@@ -465,7 +463,7 @@
   function lessonItem(l) {
     return `
       <div class="flex items-center gap-2 p-2.5 bg-gray-50 dark:bg-gray-700/50 rounded-xl" data-id="${l.id}">
-        <span class="flex-1 text-sm">${l.name} · ${t(`days.${l.day}`)} · ${l.start}–${l.end} · ${t(l.recurrence || 'weekly')}${l.recurrence === 'biweekly' ? ` (${l.startDate})` : l.recurrence === 'once' ? ` (${l.date})` : ''}</span>
+        <span class="flex-1 text-sm">${l.name} · ${t(`days.${l.day}`)} · ${window.components.formatTimeRange(l.start, l.end)} · ${t(l.recurrence || 'weekly')}${l.recurrence === 'biweekly' ? ` (${l.startDate})` : l.recurrence === 'once' ? ` (${l.date})` : ''}</span>
         <button class="remove-lesson text-gray-400 hover:text-red-500 text-lg leading-none" data-id="${l.id}">×</button>
       </div>`;
   }
@@ -491,11 +489,9 @@
             <option value="once">${t('once')}</option>
           </select>
           <div class="flex items-center gap-1 w-full">
-            <input type="time" id="lesson-start" value="16:00"
-              class="flex-1 min-w-0 px-2 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            ${window.components.timePicker('lesson-start', '16:00', { label: t('startTime') })}
             <span class="text-xs text-gray-400 shrink-0">–</span>
-            <input type="time" id="lesson-end" value="17:00"
-              class="flex-1 min-w-0 px-2 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            ${window.components.timePicker('lesson-end', '17:00', { label: t('endTime') })}
           </div>
           <div id="lesson-recurrence-date-wrap" class="hidden col-span-2">
             <label class="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">${t('firstOccurrence')}</label>
@@ -556,7 +552,7 @@
   function hobbyItem(h) {
     return `
       <div class="flex items-center gap-2 p-2.5 bg-gray-50 dark:bg-gray-700/50 rounded-xl" data-id="${h.id}">
-        <span class="flex-1 text-sm">${h.name} · ${t(`days.${h.day}`)} · ${h.start}–${h.end} · ${t(h.recurrence || 'weekly')}${h.recurrence === 'biweekly' ? ` (${h.startDate})` : h.recurrence === 'once' ? ` (${h.date})` : ''}</span>
+        <span class="flex-1 text-sm">${h.name} · ${t(`days.${h.day}`)} · ${window.components.formatTimeRange(h.start, h.end)} · ${t(h.recurrence || 'weekly')}${h.recurrence === 'biweekly' ? ` (${h.startDate})` : h.recurrence === 'once' ? ` (${h.date})` : ''}</span>
         <button class="remove-hobby text-gray-400 hover:text-red-500 text-lg leading-none" data-id="${h.id}">×</button>
       </div>`;
   }
@@ -582,11 +578,9 @@
             <option value="once">${t('once')}</option>
           </select>
           <div class="flex items-center gap-1 w-full">
-            <input type="time" id="hobby-start" value="18:00"
-              class="flex-1 min-w-0 px-2 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            ${window.components.timePicker('hobby-start', '18:00', { label: t('startTime') })}
             <span class="text-xs text-gray-400 shrink-0">–</span>
-            <input type="time" id="hobby-end" value="19:00"
-              class="flex-1 min-w-0 px-2 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-xs sm:text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            ${window.components.timePicker('hobby-end', '19:00', { label: t('endTime') })}
           </div>
           <div id="hobby-recurrence-date-wrap" class="hidden col-span-2">
             <label class="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">${t('firstOccurrence')}</label>

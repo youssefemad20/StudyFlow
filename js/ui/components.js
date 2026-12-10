@@ -384,14 +384,113 @@
 
   function formatTime(hhmm) {
     if (!hhmm) return '';
-    const [h, m] = hhmm.split(':').map(Number);
+    const [h, m] = String(hhmm).split(':').map(Number);
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return hhmm;
     const lang = (window.i18n && window.i18n.getCurrentLang()) || 'en';
     try {
-      return new Date(1970, 0, 1, h, m).toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-US',
-        { hour: '2-digit', minute: '2-digit' });
+      // Explicit hour12 guarantees Arabic ص/م output regardless of locale defaults.
+      return new Date(1970, 0, 1, h, m).toLocaleTimeString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US',
+        { hour: 'numeric', minute: '2-digit', hour12: true });
     } catch {
-      return hhmm;
+      const suffix = h < 12 ? 'ص' : 'م';
+      const h12 = ((h + 11) % 12) + 1;
+      return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
     }
+  }
+
+  function formatTimeRange(start, end) {
+    if (!start && !end) return '';
+    if (!start) return formatTime(end);
+    if (!end) return formatTime(start);
+    return `${formatTime(start)} – ${formatTime(end)}`;
+  }
+
+  /* ── 12-hour time picker (stores 24h "HH:mm" in a hidden input) ── */
+  function parseHHMM(hhmm) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
+    if (!m) return null;
+    const h = Math.min(23, Math.max(0, parseInt(m[1], 10)));
+    const min = Math.min(59, Math.max(0, parseInt(m[2], 10)));
+    return { h, m: min };
+  }
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function timePicker(id, value, opts = {}) {
+    const tt = key => (window.i18n && window.i18n.t(key)) || key.split('.').pop();
+    const parsed = parseHHMM(value);
+    const h = parsed ? parsed.h : 0;
+    const min = parsed ? parsed.m : 0;
+    const h12 = ((h + 11) % 12) + 1;
+    const mer = h < 12 ? 'am' : 'pm';
+    const optional = !!opts.optional;
+    const disabled = opts.disabled ? 'disabled' : '';
+    const label = opts.label || tt('time.pick');
+    const extra = opts.attrs || '';
+
+    const hourOpts = [];
+    if (optional) {
+      hourOpts.push(`<option value="" ${parsed ? '' : 'selected'}>—</option>`);
+    }
+    for (let x = 1; x <= 12; x++) {
+      hourOpts.push(`<option value="${x}" ${parsed && x === h12 ? 'selected' : ''}>${pad2(x)}</option>`);
+    }
+    const minuteOpts = [];
+    for (let x = 0; x < 60; x++) {
+      minuteOpts.push(`<option value="${x}" ${parsed && x === min ? 'selected' : ''}>${pad2(x)}</option>`);
+    }
+
+    const selectCls = 'tp-select border border-gray-300 dark:border-gray-600 rounded-lg px-1.5 py-1 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary outline-none';
+
+    return `
+      <div class="time-picker inline-flex items-center gap-1" data-time-picker ${extra}>
+        <select data-tp-hour class="${selectCls}" aria-label="${label} – ${tt('time.hour')}" ${disabled}
+                onchange="components.syncTimePicker(this)">${hourOpts.join('')}</select>
+        <span class="opacity-60 text-sm">:</span>
+        <select data-tp-minute class="${selectCls}" aria-label="${label} – ${tt('time.minute')}" ${disabled}
+                onchange="components.syncTimePicker(this)">${minuteOpts.join('')}</select>
+        <select data-tp-mer class="${selectCls}" aria-label="${label} – ${tt('time.meridiem')}" ${disabled}
+                onchange="components.syncTimePicker(this)">
+          <option value="am" ${mer === 'am' ? 'selected' : ''}>${tt('time.am')}</option>
+          <option value="pm" ${mer === 'pm' ? 'selected' : ''}>${tt('time.pm')}</option>
+        </select>
+        <input type="hidden" id="${id}" value="${parsed ? pad2(h) + ':' + pad2(min) : ''}" ${opts.inputAttrs || ''}>
+      </div>`;
+  }
+
+  function syncTimePicker(el) {
+    const wrap = el && el.closest ? el.closest('[data-time-picker]') : null;
+    if (!wrap) return;
+    const hourEl = wrap.querySelector('[data-tp-hour]');
+    const minEl = wrap.querySelector('[data-tp-minute]');
+    const merEl = wrap.querySelector('[data-tp-mer]');
+    const hidden = wrap.querySelector('input[type="hidden"]');
+    if (!hidden) return;
+    if (!hourEl.value) { hidden.value = ''; return; }
+    let h = parseInt(hourEl.value, 10) % 12;
+    if (merEl.value === 'pm') h += 12;
+    hidden.value = `${pad2(h)}:${pad2(parseInt(minEl.value, 10))}`;
+    // Notify listeners that read the hidden input (e.g. onboarding wizard).
+    hidden.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function setTimePicker(id, value) {
+    const hidden = document.getElementById(id);
+    if (!hidden) return;
+    const wrap = hidden.closest('[data-time-picker]');
+    hidden.value = value || '';
+    if (!wrap) return;
+    const parsed = parseHHMM(value);
+    const hourEl = wrap.querySelector('[data-tp-hour]');
+    const minEl = wrap.querySelector('[data-tp-minute]');
+    const merEl = wrap.querySelector('[data-tp-mer]');
+    if (!parsed) {
+      if (hourEl && hourEl.querySelector('option[value=""]')) hourEl.value = '';
+      return;
+    }
+    if (hourEl) hourEl.value = String(((parsed.h + 11) % 12) + 1);
+    if (minEl) minEl.value = String(parsed.m);
+    if (merEl) merEl.value = parsed.h < 12 ? 'am' : 'pm';
   }
 
   function formatDate(isoDate) {
@@ -577,6 +676,10 @@
     hideModal,
     renderNav,
     formatTime,
+    formatTimeRange,
+    timePicker,
+    syncTimePicker,
+    setTimePicker,
     formatDate,
     getDayName,
     colorPicker,

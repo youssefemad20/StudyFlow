@@ -238,7 +238,7 @@
           <div class="flex items-center gap-3">
             <div class="flex-1">
               <div class="font-semibold text-[var(--text-base)] dark:text-[var(--color-cream)]">${nextUp.label}</div>
-              <div class="text-sm text-[var(--text-muted)] dark:text-[var(--text-muted)]">${nextUp.start} – ${nextUp.end}</div>
+              <div class="text-sm text-[var(--text-muted)] dark:text-[var(--text-muted)]">${window.components.formatTimeRange(nextUp.start, nextUp.end)}</div>
             </div>
             <span class="px-3 py-1 rounded-md text-xs font-bold text-white shadow-xs" style="background:${nextUp.color}">${countdown(nextUp.start)}</span>
           </div>
@@ -255,7 +255,7 @@
                     <span class="absolute -left-[9px] flex h-4 w-4 rounded-full ring-2 ring-white dark:ring-[var(--bg-surface)]"
                           style="background:${ev.color}; top:auto;"></span>
                     <div class="flex items-center gap-2">
-                      <span class="text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)] w-20">${ev.start} – ${ev.end}</span>
+                      <span class="text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)] w-28">${window.components.formatTimeRange(ev.start, ev.end)}</span>
                       <span class="text-sm font-medium text-[var(--text-base)] dark:text-[var(--color-cream)]">${ev.label}</span>
                       <span class="ml-auto text-xs px-2 py-0.5 rounded-md text-white font-medium" style="background:${ev.color}">${t(`eventType.${ev.type}`)}</span>
                     </div>
