@@ -8,6 +8,7 @@
   /* ─── state ──────────────────────────────────────────── */
   let filter = { day: 'all', subject: '', status: 'all', priority: '' };
   let editingTaskId = null;
+  let editingOccurrenceDate = null;
 
   /* ─── helpers ────────────────────────────────────────── */
   function t(key, vars) {
@@ -25,12 +26,13 @@
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   }
-  function tomorrowStr() {
-    const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0,10);
+  function shiftStr(days) {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
-  function weekEndStr() {
-    const d = new Date(); d.setDate(d.getDate() + 7); return d.toISOString().slice(0,10);
-  }
+  function tomorrowStr() { return shiftStr(1); }
+  function weekEndStr() { return shiftStr(7); }
 
   function groupLabel(dateStr) {
     if (dateStr === todayStr())    return t('today')    || 'Today';
@@ -204,7 +206,7 @@
         <input type="checkbox" ${done ? 'checked' : ''}
                class="w-5 h-5 rounded accent-indigo-600 cursor-pointer flex-shrink-0"
                onchange="tasksUI._toggleDone('${task.id}', this.checked, '${occDate}')">
-        <div class="flex-1 min-w-0 cursor-pointer" onclick="tasksUI._openEditModal('${task.id}')">
+        <div class="flex-1 min-w-0 cursor-pointer" onclick="tasksUI._openEditModal('${task.id}', '${occDate}')">
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-medium text-sm ${done ? 'line-through text-gray-400' : 'text-gray-900 dark:text-gray-100'}">
               ${task.title}
@@ -438,6 +440,7 @@
   /* ─── Modal open/close ───────────────────────────────── */
   function _openAddModal() {
     editingTaskId = null;
+    editingOccurrenceDate = null;
     selectedPriority = 'medium';
     const modal = document.getElementById('task-modal');
     if (!modal) return;
@@ -458,11 +461,12 @@
     document.getElementById('task-modal-title-input').focus();
   }
 
-  function _openEditModal(id) {
+  function _openEditModal(id, date) {
     const data = getData();
     const task = (data.tasks || []).find(t => t.id === id);
     if (!task) return;
     editingTaskId    = id;
+    editingOccurrenceDate = date || null;
     selectedPriority = task.priority || 'medium';
     const modal      = document.getElementById('task-modal');
     if (!modal) return;
@@ -489,6 +493,7 @@
     modal.classList.add('hidden');
     modal.classList.remove('flex');
     editingTaskId = null;
+    editingOccurrenceDate = null;
   }
 
   /* ─── Save task ──────────────────────────────────────── */
@@ -538,29 +543,57 @@
       return;
     }
 
-    if (editingTaskId) {
-      const idx = data.tasks.findIndex(t => t.id === editingTaskId);
-      if (idx !== -1) {
-        data.tasks[idx] = { ...data.tasks[idx], title, subject, subjectId: subject, date, time, notes, priority, recurrence };
+    const record = { title, subject, subjectId: subject, date, time, notes, priority, recurrence };
+    const apply = scope => {
+      if (!editingTaskId) {
+        data.tasks.push({ id: uid(), ...record, completedDates: {}, done: false, createdAt: new Date().toISOString() });
+      } else if (editingOccurrenceDate && existing && window.recurrence.normalizeRecurrence(existing).freq !== 'none') {
+        const override = { title, time, notes, priority, subjectId: subject, subject };
+        const added = window.recurrence.applyEditScope(existing, editingOccurrenceDate, scope, scope === 'one' ? override : record);
+        if (added) data.tasks.push({ ...added, id: uid() });
+      } else {
+        const idx = data.tasks.findIndex(t => t.id === editingTaskId);
+        if (idx !== -1) data.tasks[idx] = { ...data.tasks[idx], ...record };
       }
-    } else {
-      data.tasks.push({ id: uid(), title, subject, subjectId: subject, date, time, notes, priority, recurrence, completedDates: {}, done: false, createdAt: new Date().toISOString() });
-    }
+      saveData(data);
+      _closeModal();
+      render();
+    };
 
-    saveData(data);
-    _closeModal();
-    render();
+    if (editingTaskId && editingOccurrenceDate && existing &&
+        window.recurrence.normalizeRecurrence(existing).freq !== 'none') {
+      window.components.showScopeDialog({
+        title: t('repeat.editScope'),
+        message: title,
+      }).then(scope => { if (scope) apply(scope); });
+      return;
+    }
+    apply('all');
   }
 
   /* ─── Delete task ────────────────────────────────────── */
   function _deleteTask() {
     if (!editingTaskId) return;
-    if (!confirm(t('confirmDeleteTask') || 'Delete this task? This cannot be undone.')) return;
-    const data  = getData();
-    data.tasks  = (data.tasks || []).filter(t => t.id !== editingTaskId);
-    saveData(data);
-    _closeModal();
-    render();
+    const data = getData();
+    const task = (data.tasks || []).find(t => t.id === editingTaskId);
+    if (!task) return;
+    const repeats = window.recurrence.normalizeRecurrence(task).freq !== 'none';
+    const finish = scope => {
+      const result = window.recurrence.applyDeleteScope(task, editingOccurrenceDate, scope);
+      if (result.remove) data.tasks = (data.tasks || []).filter(t => t.id !== editingTaskId);
+      saveData(data);
+      _closeModal();
+      render();
+    };
+    if (!repeats || !editingOccurrenceDate) {
+      if (!confirm(t('confirmDeleteTask') || 'Delete this task? This cannot be undone.')) return;
+      finish('all');
+      return;
+    }
+    window.components.showScopeDialog({
+      title: t('repeat.deleteScope'),
+      message: task.title,
+    }).then(scope => { if (scope) finish(scope); });
   }
 
   /* ─── Toggle done ────────────────────────────────────── */

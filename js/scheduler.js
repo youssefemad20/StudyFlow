@@ -87,15 +87,36 @@
 
     const blocks = [];
 
-    // School schedule
-    const schoolDay = (data.schedule || {})[dow];
-    if (schoolDay && schoolDay.going) {
-      blocks.push({
-        id: `school-${dow}`,
-        type: 'school',
-        label: 'School Hours',
-        start: toMinutes(schoolDay.start || '08:00'),
-        end: toMinutes(schoolDay.end || '14:00'),
+    // School schedule (date-aware recurring occurrences; weekday fallback)
+    if (dateStr && window.state && window.state._getSchoolOccurrences) {
+      window.state._getSchoolOccurrences(dateStr, data).forEach(school => {
+        blocks.push({
+          id: school.id,
+          type: 'school',
+          label: school.label || 'School Hours',
+          start: toMinutes(school.start || '08:00'),
+          end: toMinutes(school.end || '14:00'),
+        });
+      });
+    } else {
+      const schoolDay = (data.schedule || {})[dow];
+      if (schoolDay && schoolDay.going) {
+        blocks.push({
+          id: schoolDay.id || `school-${dow}`,
+          type: 'school',
+          label: 'School Hours',
+          start: toMinutes(schoolDay.start || '08:00'),
+          end: toMinutes(schoolDay.end || '14:00'),
+        });
+      }
+      (data.schoolEvents || []).filter(ev => ev.day === dow).forEach(ev => {
+        blocks.push({
+          id: ev.id,
+          type: 'school',
+          label: ev.name || 'School Hours',
+          start: toMinutes(ev.start || '08:00'),
+          end: toMinutes(ev.end || '14:00'),
+        });
       });
     }
 

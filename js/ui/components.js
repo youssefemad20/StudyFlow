@@ -59,6 +59,10 @@
     '🧹': 'trash', '🎁': 'sparkle', '🌟': 'star', '💬': 'file', '🛠': 'settings', '🛠️': 'settings',
   };
 
+  function t(key, vars) {
+    return window.i18n ? window.i18n.t(key, vars) : key;
+  }
+
   function createIcon(name, size = 18) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
@@ -217,6 +221,89 @@
 
     // Focus trap – focus confirm or cancel
     setTimeout(() => { (confirmBtn || cancelBtn || overlay)?.focus(); }, 50);
+  }
+
+  function _focusable(root) {
+    return Array.from(root.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+      .filter(el => el.offsetParent !== null || el === document.activeElement);
+  }
+
+  /**
+   * Trap Tab focus inside `root` and call onClose on Escape. Returns a cleanup function.
+   */
+  function setupDialogFocus(root, onClose) {
+    if (!root) return () => {};
+    const previous = document.activeElement;
+    const items = _focusable(root);
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (first) first.focus();
+
+    const onKey = e => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (onClose) onClose();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const list = _focusable(root);
+      if (!list.length) return;
+      const f = list[0];
+      const l = list[list.length - 1];
+      if (e.shiftKey && document.activeElement === f) {
+        e.preventDefault();
+        l.focus();
+      } else if (!e.shiftKey && document.activeElement === l) {
+        e.preventDefault();
+        f.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (previous && typeof previous.focus === 'function') previous.focus();
+    };
+  }
+
+  /**
+   * Show a three-way recurring-event scope dialog.
+   * Resolves with 'one' | 'following' | 'all' | null.
+   */
+  function showScopeDialog({ title, message, showOne = true, showFollowing = true } = {}) {
+    return new Promise(resolve => {
+      const container = document.getElementById('modal-container');
+      if (!container) { resolve(null); return; }
+      hideModal();
+      container.innerHTML = `
+        <div class="fixed inset-0 flex items-center justify-center p-4 bg-black/50">
+          <div id="scope-dialog" role="dialog" aria-modal="true" aria-labelledby="scope-title"
+               class="bg-white dark:bg-brown-800 border border-brown-200 dark:border-brown-750 rounded-lg shadow-lg w-full max-w-sm">
+            <div class="p-6">
+              <h2 id="scope-title" class="text-lg font-bold font-display text-brown-700 dark:text-cream-100 mb-2">${title || ''}</h2>
+              <p class="text-sm text-brown-500 dark:text-brown-200 mb-5">${message || ''}</p>
+              <div class="space-y-2">
+                ${showOne ? `<button type="button" data-scope="one" class="w-full text-start px-4 py-3 rounded-lg border border-brown-200 dark:border-brown-750 hover:bg-brown-100 dark:hover:bg-brown-750 text-sm font-medium">${t('repeat.thisOnly')}</button>` : ''}
+                ${showFollowing ? `<button type="button" data-scope="following" class="w-full text-start px-4 py-3 rounded-lg border border-brown-200 dark:border-brown-750 hover:bg-brown-100 dark:hover:bg-brown-750 text-sm font-medium">${t('repeat.thisAndFollowing')}</button>` : ''}
+                <button type="button" data-scope="all" class="w-full text-start px-4 py-3 rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-semibold">${t('repeat.all')}</button>
+                <button type="button" data-scope="cancel" class="w-full px-4 py-2 rounded-lg text-sm text-brown-500 dark:text-brown-200 hover:bg-brown-100 dark:hover:bg-brown-750">${t('cancel') || 'Cancel'}</button>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      const dialog = document.getElementById('scope-dialog');
+      let cleanup = setupDialogFocus(dialog, () => finish(null));
+      const finish = value => {
+        cleanup();
+        hideModal();
+        resolve(value);
+      };
+      dialog.addEventListener('click', e => {
+        const btn = e.target.closest('[data-scope]');
+        if (!btn) return;
+        const value = btn.dataset.scope;
+        finish(value === 'cancel' ? null : value);
+      });
+    });
   }
 
   function hideModal() {
@@ -674,6 +761,8 @@
     showToast,
     showModal,
     hideModal,
+    showScopeDialog,
+    setupDialogFocus,
     renderNav,
     formatTime,
     formatTimeRange,

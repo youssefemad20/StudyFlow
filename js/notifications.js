@@ -133,18 +133,20 @@
     const iso  = todayISO();
     const now  = Date.now();
 
-    /* 1. School schedule */
-    const sched = data.schedule && data.schedule[day];
-    if (sched && sched.going) {
-      const delay = msUntil15MinBefore(sched.start);
+    /* 1. School schedule (recurring occurrences) */
+    const schoolBlocks = (window.state && window.state._getSchoolOccurrences)
+      ? window.state._getSchoolOccurrences(iso, data)
+      : [];
+    schoolBlocks.forEach(school => {
+      const delay = msUntil15MinBefore(school.start);
       if (delay >= 0) {
         scheduleNotification(
           t('notifications.schoolTitle'),
-          `${t('notifications.startingAt')} ${sched.start}`,
+          `${t('notifications.startingAt')} ${window.components.formatTime(school.start)}`,
           delay
         );
       }
-    }
+    });
 
     /* 2. Private lessons today */
     const lessonKeys = new Set();
@@ -160,7 +162,7 @@
       if (delay >= 0) {
         scheduleNotification(
           lesson.name,
-          `${t('notifications.lessonAt')} ${lesson.start}`,
+          `${t('notifications.lessonAt')} ${window.components.formatTime(lesson.start)}`,
           delay
         );
       }
@@ -174,7 +176,7 @@
       if (delay >= 0) {
         scheduleNotification(
           hobby.name,
-          `${t('notifications.hobbyAt')} ${hobby.start}`,
+          `${t('notifications.hobbyAt')} ${window.components.formatTime(hobby.start)}`,
           delay
         );
       }
@@ -193,7 +195,7 @@
       if (delay >= 0) {
         scheduleNotification(
           task.title,
-          `${t('notifications.taskDue')} ${task.time}`,
+          `${t('notifications.taskDue')} ${window.components.formatTime(task.time)}`,
           delay
         );
       }

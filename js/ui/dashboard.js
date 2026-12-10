@@ -43,17 +43,20 @@
     const day = todayKey();
     const events = [];
 
-    // School schedule
-    const sched = data.schedule && data.schedule[day];
-    if (sched && sched.going) {
+    // School schedule (recurring occurrences)
+    (window.state && window.state._getSchoolOccurrences
+      ? window.state._getSchoolOccurrences(todayISO(), data)
+      : []).forEach(school => {
       events.push({
         type: 'school',
-        label: t('dashboard.school'),
-        start: sched.start || '08:00',
-        end: sched.end || '14:00',
+        id: school.id,
+        occurrenceDate: todayISO(),
+        label: school.label || t('dashboard.school'),
+        start: school.start || '08:00',
+        end: school.end || '14:00',
         color: 'var(--color-primary)',
       });
-    }
+    });
 
     // Private lessons for today (check both data.lessons and data.privateLessons)
     const lessonKeys = new Set();
@@ -73,7 +76,7 @@
       const subjName = subj ? ((window.curriculum && window.curriculum.subjectDisplayName(subj, lang)) || subj.name) : (occ.subject || 'Lesson');
       const label = occ.name || subjName;
       const color = subj ? subj.color : 'var(--color-secondary)';
-      events.push({ type: 'lesson', label, start: occ.start, end: occ.end, color });
+      events.push({ type: 'lesson', id: occ.id, occurrenceDate: todayISO(), label, start: occ.start, end: occ.end, color });
     });
 
     // Hobbies for today
@@ -82,7 +85,7 @@
       : h.day === day).forEach(h => {
       const occ = window.state && window.state._occurrenceFor
         ? window.state._occurrenceFor(h, todayISO()) : h;
-      events.push({ type: 'hobby', label: occ.name, start: occ.start, end: occ.end, color: 'var(--color-secondary)' });
+      events.push({ type: 'hobby', id: occ.id, occurrenceDate: todayISO(), label: occ.name, start: occ.start, end: occ.end, color: 'var(--color-secondary)' });
     });
 
     // Study sessions for today
@@ -91,6 +94,8 @@
       const subjName = subj ? ((window.curriculum && window.curriculum.subjectDisplayName(subj, lang)) || subj.name) : (t('exams.studyPlan') || 'Study Session');
       events.push({
         type: 'study',
+        id: s.id,
+        occurrenceDate: todayISO(),
         label: `📖 ${subjName}`,
         start: s.start,
         end: s.end,
@@ -261,7 +266,8 @@
             ? `<p class="text-sm text-[var(--text-muted)] dark:text-[var(--text-muted)] italic">${t('dashboard.noEventsToday')}</p>`
             : `<ol class="relative border-l-2 border-[var(--border-color)] dark:border-[var(--border-color)] ml-2 space-y-3">
                 ${events.map(ev => `
-                  <li class="ml-4">
+                  <li class="ml-4 ${ev.id ? 'cursor-pointer hover:bg-[var(--bg-muted)] rounded-lg' : ''}"
+                      ${ev.id ? `data-id="${ev.id}" data-type="${ev.type}" data-date="${ev.occurrenceDate || ''}" onclick="scheduleUI._onCardClick(this)"` : ''}>
                     <span class="absolute -left-[9px] flex h-4 w-4 rounded-full ring-2 ring-white dark:ring-[var(--bg-surface)]"
                           style="background:${ev.color}; top:auto;"></span>
                     <div class="flex items-center gap-2">
@@ -370,7 +376,10 @@
     const el = document.getElementById('dash-clock');
     if (!el) { clearInterval(_clockInterval); return; }
     const now = new Date();
-    el.textContent = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    const hhmm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    el.textContent = (window.components && window.components.formatTime)
+      ? window.components.formatTime(hhmm)
+      : hhmm;
   }
 
   /* ─── Fresh install CTA ─── */

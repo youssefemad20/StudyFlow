@@ -157,10 +157,58 @@
 
   // ─── Schedule queries ────────────────────────────────────────────────────────
 
+  function schoolBaseItem(data, dow) {
+    const value = (data.schedule || {})[dow];
+    if (!value || !value.going) return null;
+    return {
+      ...value,
+      id: value.id || `school_${dow}`,
+      type: 'school',
+      day: dow,
+      name: (window.i18n && window.i18n.t('schedule.school')) || 'School',
+      start: value.start || '08:00',
+      end: value.end || '14:00',
+    };
+  }
+
+  /**
+   * Occurrences of school hours for a date. School days are weekly recurring
+   * events: the base lives in `schedule[dow]`, extra series from splits live in
+   * `schoolEvents[]`.
+   */
+  function getSchoolOccurrences(dateStr, dataArg) {
+    const data = dataArg || (window.storage && window.storage.getAll()) || {};
+    if (!dateStr) return [];
+    const dow = dayName(new Date(dateStr + 'T00:00:00'));
+    const out = [];
+    const base = schoolBaseItem(data, dow);
+    if (base && occursOn(base, dateStr)) {
+      out.push({
+        ...occurrenceFor(base, dateStr),
+        id: base.id,
+        type: 'school',
+        label: base.name,
+        color: 'var(--color-primary)',
+      });
+    }
+    (data.schoolEvents || []).forEach(ev => {
+      if (!ev || ev.going === false) return;
+      if (occursOn(ev, dateStr)) {
+        out.push({
+          ...occurrenceFor(ev, dateStr),
+          type: 'school',
+          label: ev.name || ((window.i18n && window.i18n.t('schedule.school')) || 'School'),
+          color: 'var(--color-primary)',
+        });
+      }
+    });
+    return out;
+  }
+
   /**
    * Get all scheduled items for a specific date, sorted by start time.
    * Items include: lessons, hobbies, studySessions.
-   * @param {string} dateStr — "YYYY-MM-DD"
+   * @param {string} dateStr �?" "YYYY-MM-DD"
    * @returns {Array}
    */
   function getItemsForDate(dateStr) {
@@ -170,19 +218,10 @@
     const dow = dayName(date);
     const items = [];
 
-    // School schedule block
-    const schedule = data.schedule || {};
-    const schoolDay = schedule[dow];
-    if (schoolDay && schoolDay.going) {
-      items.push({
-        type: 'school',
-        label: (window.i18n && window.i18n.t('schedule.school')) || 'School',
-        day: dow,
-        start: schoolDay.start || '08:00',
-        end: schoolDay.end || '14:00',
-        color: 'var(--color-primary)',
-      });
-    }
+    // School schedule blocks (weekly recurring, split-aware)
+    getSchoolOccurrences(dateStr, data).forEach(school => {
+      items.push(school);
+    });
 
     // Private lessons; older backups may store aliases in both arrays.
     const seenLessons = new Set();
@@ -371,6 +410,8 @@
     _occurrenceFor: occurrenceFor,
     _expandOccurrences: expandOccurrences,
     _getItemsForDate: getItemsForDate,
+    _getSchoolOccurrences: getSchoolOccurrences,
+    _schoolBaseItem: schoolBaseItem,
   };
 
   console.log('[StudyFlow] state.js loaded');

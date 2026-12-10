@@ -57,6 +57,13 @@
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   }
 
+  function formatClock(hhmm) {
+    if (!hhmm) return '';
+    return (window.components && window.components.formatTime)
+      ? window.components.formatTime(hhmm)
+      : hhmm;
+  }
+
   function toDateStr(date) {
     const y = date.getFullYear();
     const mo = String(date.getMonth() + 1).padStart(2, '0');
@@ -111,16 +118,23 @@
       nameAr: s.nameAr || s.name,
     }));
 
-    // School schedule
-    const schoolSchedule = data.schedule || {};
+    // School schedule (weekly base, split series included)
+    const schoolSchedule = {};
+    Object.entries(data.schedule || {}).forEach(([day, value]) => {
+      schoolSchedule[day] = {
+        going: Boolean(value && value.going),
+        start: value && value.going ? formatClock(value.start || '08:00') : '',
+        end: value && value.going ? formatClock(value.end || '14:00') : '',
+      };
+    });
 
     // Lessons (school & private)
     const lessons = [...(data.lessons || []), ...(data.privateLessons || [])].map(l => {
       const sub = subjects.find(s => s.id === l.subjectId || s.name === l.subject);
       return {
         day: l.day,
-        start: l.start,
-        end: l.end,
+        start: formatClock(l.start),
+        end: formatClock(l.end),
         recurrence: l.recurrence || 'weekly',
         start_date: l.startDate || null,
         date: l.date || null,
@@ -133,8 +147,8 @@
     const hobbies = (data.hobbies || []).map(h => ({
       name: h.name,
       day: h.day,
-      start: h.start,
-      end: h.end,
+      start: formatClock(h.start),
+      end: formatClock(h.end),
       recurrence: h.recurrence || 'weekly',
       start_date: h.startDate || null,
       date: h.date || null,
@@ -171,7 +185,15 @@
     return {
       current_date: todayStr,
       current_day_of_week: todayDayOfWeek,
-      current_time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+      current_time: formatClock(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`),
+      today_occurrences: (window.state && window.state._getItemsForDate)
+        ? window.state._getItemsForDate(todayStr).map(item => ({
+            type: item.type,
+            label: item.label || item.name || item.title || '',
+            start: formatClock(item.start),
+            end: formatClock(item.end),
+          }))
+        : [],
       subjects,
       school_weekly_schedule: schoolSchedule,
       weekly_lessons: lessons,
@@ -199,16 +221,18 @@
     const endMins = startMins + durMins;
     const arabic = getLang() === 'ar';
 
-    // 1. School Schedule
-    const school = data.schedule && data.schedule[dow];
-    if (school && school.going) {
+    // 1. School Schedule (date-aware occurrences)
+    const schoolBlocks = (window.state && window.state._getSchoolOccurrences)
+      ? window.state._getSchoolOccurrences(taskDay, data)
+      : [];
+    for (const school of schoolBlocks) {
       const schStart = toMinutes(school.start || '08:00');
       const schEnd = toMinutes(school.end || '14:00');
       if (startMins < schEnd && endMins > schStart) {
         return {
           conflict: true,
           reason: arabic ? 'دوام المدرسة' : 'School Hours',
-          time: `${school.start} – ${school.end}`,
+          time: `${formatClock(school.start)} – ${formatClock(school.end)}`,
         };
       }
     }
@@ -227,7 +251,7 @@
           return {
             conflict: true,
             reason: name,
-            time: `${lesson.start} – ${lesson.end}`,
+            time: `${formatClock(lesson.start)} – ${formatClock(lesson.end)}`,
           };
         }
       }
@@ -244,7 +268,7 @@
           return {
             conflict: true,
             reason: hobby.name || (arabic ? 'هواية / نشاط' : 'Hobby'),
-            time: `${hobby.start} – ${hobby.end}`,
+            time: `${formatClock(hobby.start)} – ${formatClock(hobby.end)}`,
           };
         }
       }
@@ -260,7 +284,7 @@
           return {
             conflict: true,
             reason: exTask.title || (arabic ? 'مهمة سابقة' : 'Existing Task'),
-            time: `${exTask.time} – ${fromMinutes(tEnd)}`,
+            time: `${formatClock(exTask.time)} – ${formatClock(fromMinutes(tEnd))}`,
           };
         }
       }
@@ -275,7 +299,7 @@
           return {
             conflict: true,
             reason: arabic ? 'جلسة مذاكرة سابقة' : 'Study Session',
-            time: `${sess.start} – ${sess.end}`,
+            time: `${formatClock(sess.start)} – ${formatClock(sess.end)}`,
           };
         }
       }

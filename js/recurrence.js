@@ -111,7 +111,10 @@
       }
       const anchor = rule.startDate ? parseDate(rule.startDate) : null;
       const dom = rule.monthDay || (anchor ? anchor.getDate() : 1);
-      return date.getDate() === dom;
+      // Google-Calendar behavior: a series anchored on the 29th/30th/31st
+      // falls back to the last day of shorter months instead of disappearing.
+      const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+      return date.getDate() === Math.min(dom, lastDay);
     }
     if (rule.freq === FREQ.YEARLY) {
       const anchor = rule.startDate ? parseDate(rule.startDate) : null;
@@ -214,6 +217,116 @@
     return out;
   }
 
+  function addDays(dateStr, days) {
+    const d = parseDate(dateStr);
+    if (!d) return dateStr;
+    d.setDate(d.getDate() + days);
+    return toDateStr(d);
+  }
+
+  function cloneRule(rule) {
+    return {
+      ...rule,
+      byDay: (rule.byDay || []).slice(),
+      exceptions: (rule.exceptions || []).slice(),
+      overrides: { ...(rule.overrides || {}) },
+      end: { ...(rule.end || { type: 'never' }) },
+    };
+  }
+
+  function partitionMap(map, keep) {
+    const out = {};
+    Object.keys(map || {}).forEach(key => { if (keep(key)) out[key] = map[key]; });
+    return out;
+  }
+
+  /**
+   * Delete an occurrence or the rest of a series. Mutates `item`
+   * (or requests removal when scope is 'all').
+   * @returns {{ remove: boolean }}
+   */
+  function applyDeleteScope(item, date, scope) {
+    if (!item) return { remove: false };
+    const rule = normalizeRecurrence(item);
+    if (scope === 'all') return { remove: true };
+    if (!date) return { remove: false };
+    if (scope === 'one') {
+      if (!rule.exceptions.includes(date)) rule.exceptions.push(date);
+      item.recurrence = rule;
+    } else if (scope === 'following') {
+      rule.end = { type: 'until', until: addDays(date, -1) };
+      item.recurrence = rule;
+    }
+    return { remove: false };
+  }
+
+  /**
+   * Apply an edit to one occurrence, this-and-following, or the whole series.
+   * Mutates `item` and optionally returns the new series record for 'following'.
+   */
+  function applyEditScope(item, date, scope, changes) {
+    if (!item) return null;
+    const rule = normalizeRecurrence(item);
+    if (scope === 'all' || !date) {
+      Object.assign(item, changes);
+      if (changes.recurrence) {
+        item.recurrence = normalizeRecurrence({ ...item, recurrence: changes.recurrence });
+      } else {
+        rule.startDate = changes.startDate || rule.startDate;
+        item.recurrence = rule;
+      }
+      return null;
+    }
+    if (scope === 'one') {
+      rule.overrides = { ...rule.overrides, [date]: { ...(rule.overrides[date] || {}), ...changes } };
+      item.recurrence = rule;
+      return null;
+    }
+    if (scope === 'following') {
+      const oldEnd = { ...rule.end };
+      let used = 0;
+      if (oldEnd.type === 'count') {
+        const anchor = parseDate(rule.startDate);
+        const until = parseDate(addDays(date, -1));
+        if (anchor && until) used = countOccurrences(rule, item, anchor, until);
+      }
+      item.recurrence = {
+        ...cloneRule(rule),
+        end: { type: 'until', until: addDays(date, -1) },
+        exceptions: rule.exceptions.filter(d => d < date),
+        overrides: partitionMap(rule.overrides, key => key < date),
+      };
+      const newItem = {
+        ...item,
+        ...changes,
+        id: `${item.id || 'series'}_${date.replace(/-/g, '')}_${Math.random().toString(36).slice(2, 6)}`,
+        startDate: date,
+      };
+      const newRule = cloneRule(changes.recurrence
+        ? normalizeRecurrence({ ...item, recurrence: changes.recurrence })
+        : rule);
+      newRule.startDate = date;
+      newRule.exceptions = rule.exceptions.filter(d => d >= date);
+      newRule.overrides = partitionMap(rule.overrides, key => key >= date);
+      if (oldEnd.type === 'count') {
+        newRule.end = { type: 'count', count: Math.max(1, oldEnd.count - used) };
+      }
+      newItem.recurrence = newRule;
+      if (item.completedDates) {
+        const oldMap = {};
+        const newMap = {};
+        Object.keys(item.completedDates).forEach(key => {
+          if (key < date) oldMap[key] = item.completedDates[key];
+          else newMap[key] = item.completedDates[key];
+        });
+        item.completedDates = oldMap;
+        newItem.completedDates = newMap;
+      }
+      return newItem;
+    }
+    return null;
+  }
+
   /**
    * Idempotently convert every legacy recurrence string to the object form.
    * Returns { changed, count, version }.
@@ -257,6 +370,9 @@
     occursOn,
     occurrenceFor,
     expandOccurrences,
+    applyDeleteScope,
+    applyEditScope,
+    addDays,
     migrateData,
     _toDateStr: toDateStr,
     _parseDate: parseDate,

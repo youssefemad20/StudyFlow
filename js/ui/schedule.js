@@ -20,6 +20,8 @@
 
   /* ─── state ──────────────────────────────────────────── */
   let activeTab      = 'week';   // 'week' | 'today' | 'manage'
+  let _detailCleanup = null;
+  let _pendingEdit   = null;     // { type, id, date } when editing one occurrence
   let currentTimeInterval = null;
 
   /* ─── helpers ────────────────────────────────────────── */
@@ -139,17 +141,21 @@
       dateStr = localDateString(targetDate);
     }
 
-    // School block
-    const schoolDay = (data.schedule || {})[dayKey];
-    if (schoolDay && schoolDay.going) {
+    // School blocks (weekly recurring; occurrences include splits/overrides)
+    (window.state && window.state._getSchoolOccurrences
+      ? window.state._getSchoolOccurrences(dateStr, data)
+      : []).forEach(school => {
       events.push({
         type: 'school',
-        label: t('school') || 'School',
-        start: schoolDay.start || '08:00',
-        end:   schoolDay.end   || '14:00',
+        label: school.label || t('school') || 'School',
+        start: school.start || '08:00',
+        end:   school.end   || '14:00',
         location: '',
+        id: school.id,
+        occurrenceDate: dateStr,
+        raw: school,
       });
-    }
+    });
 
     // Private lessons; older backups may contain aliases in both arrays.
     const seenLessons = new Set();
@@ -191,16 +197,25 @@
       }
     });
 
-    // Tasks with times on matching date
-    (data.tasks || []).filter(tk => tk.date === dateStr && tk.time).forEach(tk => {
+    // Tasks with times on matching date (including recurring occurrences)
+    (data.tasks || []).forEach(tk => {
+      if (!tk.time) return;
+      const matches = window.recurrence && window.recurrence.normalizeRecurrence(tk).freq !== 'none'
+        ? occursOn(tk, dateStr)
+        : tk.date === dateStr;
+      if (!matches) return;
+      const occ = window.state && window.state._occurrenceFor
+        ? window.state._occurrenceFor(tk, dateStr) : tk;
+      const start = occ.time || tk.time;
       events.push({
         type: 'task',
-        label: tk.title,
-        start: tk.time,
-        end:   minutesToTime(timeToMinutes(tk.time) + 30),
+        label: occ.title || tk.title,
+        start,
+        end:   minutesToTime(timeToMinutes(start) + 30),
         location: '',
         id: tk.id,
-        raw: tk,
+        occurrenceDate: dateStr,
+        raw: occ,
       });
     });
 
@@ -214,6 +229,7 @@
         end: s.end || minutesToTime(timeToMinutes(start) + (s.duration || 60)),
         location: '',
         id: s.id,
+        occurrenceDate: dateStr,
         raw: s,
       });
     });
@@ -296,7 +312,8 @@
 
     // Time gutter
     const timeGutter = timeSlots.map(slot =>
-      `<div class="text-right pr-2 text-xs text-gray-400 dark:text-gray-600" style="height:${ROW_H}rem;line-height:${ROW_H}rem">${slot}</div>`
+      `<div class="text-right pr-2 text-xs text-gray-400 dark:text-gray-600"
+           style="height:${ROW_H}rem;line-height:${ROW_H}rem">${window.components.formatTime(slot)}</div>`
     ).join('');
 
     return `
@@ -345,7 +362,8 @@
       <div id="current-time-line" class="absolute timeline-line h-0.5 bg-red-400 dark:bg-red-500 z-20 pointer-events-none"
            style="top:${nowPct}%">
         <div class="absolute -top-1.5 w-3 h-3 rounded-full bg-red-400 dark:bg-red-500 timeline-dot"></div>
-        <div class="absolute -top-4 text-xs text-red-500 font-semibold timeline-time">${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}</div>
+        <div class="absolute -top-4 text-xs text-red-500 font-semibold
+           timeline-time">${window.components.formatTime(`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`)}</div>
       </div>`;
 
     // Hour rows
@@ -354,7 +372,7 @@
       html += `
         <div class="absolute schedule-hour-line border-t border-gray-100 dark:border-gray-800" style="top:${topPct}%">
           <span class="absolute text-xs text-gray-400 dark:text-gray-600 -top-2 schedule-hour-label w-14 text-end pe-2">
-            ${String(h).padStart(2,'0')}:00
+            ${window.components.formatTime(`${String(h).padStart(2,'0')}:00`)}
           </span>
         </div>`;
     });
@@ -372,7 +390,7 @@
         <div class="absolute schedule-event-card border-l-4 rounded-xl px-3 py-2 cursor-pointer shadow-sm
                     ${color} hover:shadow-md transition-shadow z-10"
              style="top:${topPct}%;height:${heightPct}%;min-height:2.5rem;overflow:hidden"
-             data-id="${ev.id || ''}" data-type="${ev.type}"
+             data-id="${ev.id || ''}" data-type="${ev.type}" data-date="${ev.occurrenceDate || ''}"
              onclick="scheduleUI._onCardClick(this)">
           <div class="font-semibold text-sm truncate">${ev.label}</div>
           <div class="text-xs opacity-80">${window.components.formatTimeRange(ev.start, ev.end)} ${loc}</div>
@@ -421,6 +439,11 @@
               label: t('endTime') || 'End',
               inputAttrs: `onchange="scheduleUI._setSchoolTime('${key}', 'end', this.value)"`
             })}
+          </td>
+          <td class="py-2 text-end">
+            ${d.going ? `<button class="text-indigo-500 hover:text-indigo-700 text-sm px-2"
+                onclick="scheduleUI._openSchoolModal('school_${key}', '')"
+                title="${t('edit') || 'Edit'}">✎</button>` : ''}
           </td>
         </tr>`;
     }).join('');
@@ -482,6 +505,7 @@
                   <th class="pb-2">${t('going') || 'Going'}</th>
                   <th class="pb-2">${t('startTime') || 'Start'}</th>
                   <th class="pb-2">${t('endTime') || 'End'}</th>
+                  <th class="pb-2 text-end">${t('edit') || 'Edit'}</th>
                 </tr>
               </thead>
               <tbody>${schoolRows}</tbody>
@@ -512,6 +536,60 @@
           </div>
           ${hobbiesList}
         </section>
+      </div>`;
+  }
+
+  function renderScheduleModals(data) {
+    const lang = (window.i18n && i18n.currentLang) || 'en';
+    const subjects = (data.subjects || []).map(s => {
+      const name = (window.curriculum && window.curriculum.subjectDisplayName(s, lang)) || s.name;
+      return `<option value="${s.id}">${name}</option>`;
+    }).join('');
+    const daysOptions = DAY_KEYS.map((k, i) =>
+      `<option value="${k}">${t('day_' + k) || DAYS_EN[i]}</option>`
+    ).join('');
+    const recurrenceOptions = ['none', 'daily', 'weekly', 'monthly', 'yearly', 'schoolDays'].map(value =>
+      `<option value="${value}">${t('repeat.' + value)}</option>`
+    ).join('');
+    return `
+      <!-- School Hours Modal -->
+      <div id="school-modal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6">
+          <h4 class="font-bold text-lg mb-4" id="school-modal-title">${t('schoolDays') || 'School Days'}</h4>
+          <input type="hidden" id="school-id">
+          <input type="hidden" id="school-day">
+          <div class="space-y-3">
+            <div id="school-day-label" class="text-sm text-gray-500 dark:text-gray-400"></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-sm font-medium mb-1">${t('startTime') || 'Start'}</label>
+                ${window.components.timePicker('school-start', '08:00', { label: t('startTime') || 'Start' })}
+              </div>
+              <div>
+                <label class="block text-sm font-medium mb-1">${t('endTime') || 'End'}</label>
+                ${window.components.timePicker('school-end', '14:00', { label: t('endTime') || 'End' })}
+              </div>
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">${t('recurrence')}</label>
+              <select id="school-recurrence" onchange="scheduleUI._updateRecurrenceFields('school')"
+                      class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
+                ${recurrenceOptions}
+              </select>
+            </div>
+            <div id="school-recurrence-date-wrap">
+              <label class="block text-sm font-medium mb-1">${t('firstOccurrence')}</label>
+              <input type="date" id="school-recurrence-date" onchange="scheduleUI._setRecurrenceDate('school')"
+                     class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
+            </div>
+            ${repeatFields('school')}
+          </div>
+          <div class="flex gap-3 mt-6">
+            <button class="flex-1 btn-primary" onclick="scheduleUI._saveSchool()">${t('save') || 'Save'}</button>
+            <button class="flex-1 border rounded-lg py-2 hover:bg-gray-50 dark:hover:bg-gray-800"
+                    onclick="scheduleUI._closeModal('school-modal')">${t('cancel') || 'Cancel'}</button>
+          </div>
+        </div>
       </div>
 
       <!-- Lesson Modal -->
@@ -621,16 +699,32 @@
                     onclick="scheduleUI._closeModal('hobby-modal')">${t('cancel') || 'Cancel'}</button>
           </div>
         </div>
-      </div>
-
-      <!-- Event Detail Modal -->
-      <div id="event-detail-modal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
-        <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-sm p-6">
-          <div id="event-detail-content"></div>
-          <button class="mt-4 w-full border rounded-lg py-2 hover:bg-gray-50 dark:hover:bg-gray-800"
-                  onclick="scheduleUI._closeModal('event-detail-modal')">${t('close') || 'Close'}</button>
-        </div>
       </div>`;
+  }
+
+  function ensureScheduleModals(data, forceRefresh = false) {
+    let host = document.getElementById('schedule-modals-host');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'schedule-modals-host';
+      document.body.appendChild(host);
+    }
+    if (forceRefresh || !document.getElementById('lesson-modal')) {
+      host.innerHTML = renderScheduleModals(data || getData());
+    }
+  }
+
+  function refreshActiveView() {
+    if (document.querySelector('.schedule-page')) {
+      render();
+      return;
+    }
+    const host = document.getElementById('schedule-modals-host');
+    if (host) host.remove();
+    if (window.dashboardUI && (window.location.hash.includes('dashboard') ||
+        (window.state && window.state.getCurrentPage && window.state.getCurrentPage() === 'dashboard'))) {
+      window.dashboardUI.render();
+    }
   }
 
   /* ─── Tab bar ────────────────────────────────────────── */
@@ -677,6 +771,8 @@
         </div>
       </div>`;
 
+    ensureScheduleModals(data, true);
+
     // Start current-time updater for today view
     if (currentTimeInterval) clearInterval(currentTimeInterval);
     if (activeTab === 'today') {
@@ -700,6 +796,12 @@
       ((nowMins - HOUR_START * 60) / ((HOUR_END - HOUR_START) * 60)) * 100
     ));
     line.style.top = `${pct}%`;
+    const label = line.querySelector('.timeline-time');
+    if (label && window.components) {
+      label.textContent = window.components.formatTime(
+        `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+      );
+    }
   }
 
   function _toggleSchoolDay(dayKey, going) {
@@ -711,6 +813,12 @@
       if (window.components) window.components.showToast(t('schedule.schoolHoursOverlap') || t('timeConflict') || 'School hours overlap an existing commitment.', 'warning');
       render();
       return;
+    }
+    if (going && !proposed.recurrence) {
+      proposed.recurrence = { freq: 'weekly', interval: 1, byDay: [dayKey], end: { type: 'never' }, exceptions: [], overrides: {}, startDate: null };
+    }
+    if (!going) {
+      data.schoolEvents = (data.schoolEvents || []).filter(ev => ev.day !== dayKey);
     }
     data.schedule[dayKey] = proposed;
     window.storage && window.storage.saveAll(data);
@@ -746,23 +854,173 @@
         return;
       }
     }
+    if (!proposed.recurrence) {
+      proposed.recurrence = { freq: 'weekly', interval: 1, byDay: [dayKey], end: { type: 'never' }, exceptions: [], overrides: {}, startDate: null };
+    }
     data.schedule[dayKey] = proposed;
+    (data.schoolEvents || []).filter(ev => ev.day === dayKey).forEach(ev => { ev[field] = value; });
     window.storage && window.storage.saveAll(data);
   }
 
+  function schoolItemForId(id, data) {
+    const day = String(id || '').replace(/^school_/, '');
+    if (data.schedule && data.schedule[day]) {
+      return { ...data.schedule[day], day, id: data.schedule[day].id || `school_${day}` };
+    }
+    return (data.schoolEvents || []).find(ev => ev.id === id) || null;
+  }
+
+  function _openSchoolModal(id, date) {
+    ensureScheduleModals();
+    const modal = document.getElementById('school-modal');
+    if (!modal) return;
+    if (!date) _pendingEdit = null;
+    const data = getData();
+    const rawItem = id ? schoolItemForId(id, data) : null;
+    const item = (rawItem && date && window.state && window.state._occurrenceFor)
+      ? window.state._occurrenceFor(rawItem, date) : rawItem;
+    const day = (item && item.day) || DAY_KEYS[0];
+    document.getElementById('school-id').value = id || '';
+    document.getElementById('school-day').value = day;
+    document.getElementById('school-day-label').textContent = t('day_' + day) || day;
+    window.components.setTimePicker('school-start', (item && item.start) || '08:00');
+    window.components.setTimePicker('school-end', (item && item.end) || '14:00');
+    loadRecurrence('school', {
+      ...(rawItem || {}),
+      day,
+      recurrence: (rawItem && rawItem.recurrence) || { freq: 'weekly', interval: 1, byDay: [day], end: { type: 'never' }, startDate: date || localDateString(new Date()) }
+    });
+    if (date) document.getElementById('school-recurrence-date').value = date;
+    document.getElementById('school-modal-title').textContent = t('schoolDays') || 'School Days';
+    _updateRecurrenceFields('school');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    if (modal._focusCleanup) modal._focusCleanup();
+    modal._focusCleanup = window.components.setupDialogFocus(modal, () => _closeModal('school-modal'));
+  }
+
+  function _saveSchool() {
+    const id = document.getElementById('school-id').value;
+    const day = document.getElementById('school-day').value;
+    const start = document.getElementById('school-start').value;
+    const end = document.getElementById('school-end').value;
+    const rule = buildRecurrence('school', id ? schoolItemForId(id, getData()) : null);
+    if (!start || !end || timeToMinutes(start) >= timeToMinutes(end)) {
+      if (window.components) window.components.showToast(t('schedule.endTimeAfterStart'), 'warning');
+      return;
+    }
+    const data = getData();
+    if (!data.schedule) data.schedule = {};
+    const base = data.schedule[day] || {};
+    const scopedDate = (_pendingEdit && _pendingEdit.type === 'school' && _pendingEdit.id === id) ? _pendingEdit.date : null;
+    const record = { name: t('schedule.school') || 'School', day, start, end, going: true, recurrence: rule, startDate: rule.startDate };
+
+    const apply = scope => {
+      const events = data.schoolEvents || [];
+      const eventIndex = id ? events.findIndex(ev => ev.id === id) : -1;
+      if (eventIndex !== -1) {
+        const ev = events[eventIndex];
+        if (scopedDate && window.recurrence.normalizeRecurrence(ev).freq !== 'none') {
+          const added = window.recurrence.applyEditScope(ev, scopedDate, scope,
+            scope === 'one' ? { start, end } : { ...record });
+          events[eventIndex] = ev;
+          if (added) events.push({ ...added, type: 'school' });
+        } else {
+          events[eventIndex] = { ...ev, ...record };
+        }
+        data.schoolEvents = events;
+      } else if (id && String(id).startsWith('school_') && data.schedule[day]) {
+        if (scopedDate && window.recurrence.normalizeRecurrence({ ...base, day }).freq !== 'none') {
+          const baseItem = { ...base, day, id: `school_${day}` };
+          const added = window.recurrence.applyEditScope(baseItem, scopedDate, scope, scope === 'one'
+            ? { start, end }
+            : { ...record });
+          data.schedule[day] = { ...baseItem };
+          if (added) {
+            data.schoolEvents = events;
+            events.push({ ...added, id: `school_${day}_${Date.now()}`, type: 'school' });
+          }
+        } else {
+          data.schedule[day] = { ...base, ...record };
+        }
+      } else {
+        data.schedule[day] = { ...base, ...record };
+      }
+      _pendingEdit = null;
+      window.storage && window.storage.saveAll(data);
+      _closeModal('school-modal');
+      refreshActiveView();
+    };
+
+    const targetItem = id ? schoolItemForId(id, data) : null;
+    const repeats = targetItem ? window.recurrence.normalizeRecurrence(targetItem).freq !== 'none' : false;
+    if (id && scopedDate && repeats) {
+      window.components.showScopeDialog({
+        title: t('repeat.editScope'),
+        message: t('day_' + day) || day,
+      }).then(scope => { if (scope) apply(scope); });
+      return;
+    }
+    apply('all');
+  }
+
+  function _deleteSchool(id, date, data) {
+    const events = data.schoolEvents || [];
+    const eventIndex = events.findIndex(ev => ev.id === id);
+    const event = eventIndex !== -1 ? events[eventIndex] : null;
+    const day = event ? event.day : String(id || '').replace(/^school_/, '');
+    const base = data.schedule && data.schedule[day];
+    if (!base && !event) return;
+    const seriesItem = event || { ...base, day, id: `school_${day}` };
+    const repeats = window.recurrence.normalizeRecurrence(seriesItem).freq !== 'none';
+    const finish = scope => {
+      if (event) {
+        if (scope === 'all') {
+          data.schoolEvents = events.filter(ev => ev.id !== event.id);
+        } else {
+          window.recurrence.applyDeleteScope(event, date, scope);
+          data.schoolEvents = events;
+        }
+      } else if (scope === 'all') {
+        data.schedule[day] = { ...base, going: false };
+        data.schoolEvents = events.filter(ev => ev.day !== day);
+      } else {
+        const current = { ...base, day, id: `school_${day}` };
+        window.recurrence.applyDeleteScope(current, date, scope);
+        data.schedule[day] = current;
+      }
+      window.storage && window.storage.saveAll(data);
+      _closeDetail();
+      refreshActiveView();
+    };
+    if (!repeats || !date) {
+      if (!confirm(t('confirmDelete') || 'Delete school hours?')) return;
+      finish('all');
+      return;
+    }
+    window.components.showScopeDialog({
+      title: t('repeat.deleteScope'),
+      message: t('day_' + day) || day,
+    }).then(scope => { if (scope) finish(scope); });
+  }
+
   function _openLessonModal(id) {
+    ensureScheduleModals();
     const modal = document.getElementById('lesson-modal');
     if (!modal) return;
     if (id) {
       const data   = getData();
       const lesson = [...(data.lessons || []), ...(data.privateLessons || [])].find(l => l.id === id);
       if (lesson) {
+        const scopedDate = (_pendingEdit && _pendingEdit.type === 'lesson' && _pendingEdit.id === id) ? _pendingEdit.date : '';
+        const occ = (scopedDate && window.state && window.state._occurrenceFor)
+          ? window.state._occurrenceFor(lesson, scopedDate) : lesson;
         document.getElementById('lesson-id').value         = lesson.id;
-        document.getElementById('lesson-subject').value    = lesson.subject || '';
+        document.getElementById('lesson-subject').value    = occ.subject || lesson.subject || '';
         document.getElementById('lesson-day').value        = lesson.day;
-        window.components.setTimePicker('lesson-start', lesson.start);
-        window.components.setTimePicker('lesson-end', lesson.end);
-        document.getElementById('lesson-location').value   = lesson.location || '';
+        window.components.setTimePicker('lesson-start', occ.start);
+        window.components.setTimePicker('lesson-end', occ.end);
+        document.getElementById('lesson-location').value   = occ.location || '';
         loadRecurrence('lesson', lesson);
         document.getElementById('lesson-modal-title').textContent = t('editLesson') || 'Edit Lesson';
       }
@@ -779,6 +1037,8 @@
     document.getElementById('lesson-conflict-warning').classList.add('hidden');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    if (modal._focusCleanup) modal._focusCleanup();
+    modal._focusCleanup = window.components.setupDialogFocus(modal, () => _closeModal('lesson-modal'));
   }
 
   function checkedRepeatDays(type) {
@@ -902,6 +1162,18 @@
     if (!modal) return;
     modal.classList.add('hidden');
     modal.classList.remove('flex');
+    if (modal._focusCleanup) {
+      modal._focusCleanup();
+      modal._focusCleanup = null;
+    }
+    if (id === 'event-detail-modal' && _detailCleanup) {
+      _detailCleanup();
+      _detailCleanup = null;
+    }
+  }
+
+  function _closeDetail() {
+    _closeModal('event-detail-modal');
   }
 
   function _saveLesson() {
@@ -948,8 +1220,12 @@
       return;
     }
 
+    const subjectName = subject
+      ? (document.getElementById('lesson-subject').selectedOptions[0]?.textContent || subject)
+      : '';
     const record = {
       subject,
+      name: subjectName || undefined,
       day: eventDay,
       start,
       end,
@@ -958,22 +1234,42 @@
       startDate: rule.startDate,
       date: rule.freq === 'none' ? rule.startDate : undefined
     };
-    if (id) {
-      const idx = data.lessons.findIndex(l => l.id === id);
-      if (idx !== -1) data.lessons[idx] = { ...data.lessons[idx], ...record };
-      else {
-        const legacyIdx = (data.privateLessons || []).findIndex(l => l.id === id);
-        if (legacyIdx !== -1) data.privateLessons[legacyIdx] = { ...data.privateLessons[legacyIdx], ...record };
+    const scopedDate = _pendingEdit && _pendingEdit.type === 'lesson' && _pendingEdit.id === id
+      ? _pendingEdit.date : null;
+
+    const apply = scope => {
+      if (!id) {
+        data.lessons.push({ id: `lesson_${Date.now()}`, ...record });
+      } else if (scopedDate && existing) {
+        const override = { start, end, location, name: subjectName || undefined };
+        const followingChanges = { ...record, recurrence: rule };
+        const added = window.recurrence.applyEditScope(existing, scopedDate, scope, scope === 'one' ? override : followingChanges);
+        if (added) data.lessons.push(added);
+      } else {
+        const idx = data.lessons.findIndex(l => l.id === id);
+        if (idx !== -1) data.lessons[idx] = { ...data.lessons[idx], ...record };
+        else {
+          const legacyIdx = (data.privateLessons || []).findIndex(l => l.id === id);
+          if (legacyIdx !== -1) data.privateLessons[legacyIdx] = { ...data.privateLessons[legacyIdx], ...record };
+        }
       }
-    } else {
-      data.lessons.push({ id: `lesson_${Date.now()}`, ...record });
+      _pendingEdit = null;
+      window.storage && window.storage.saveAll(data);
+      _closeModal('lesson-modal');
+      refreshActiveView();
+    };
+
+    if (id && scopedDate && window.recurrence.normalizeRecurrence(existing).freq !== 'none') {
+      window.components.showScopeDialog({
+        title: t('repeat.editScope'),
+        message: subjectName || t('editLesson'),
+      }).then(scope => { if (scope) apply(scope); });
+      return;
     }
-    window.storage && window.storage.saveAll(data);
-    _closeModal('lesson-modal');
-    render();
+    apply('all');
   }
 
-  function _editLesson(id)   { _openLessonModal(id); }
+  function _editLesson(id)   { _pendingEdit = null; _openLessonModal(id); }
   function _deleteLesson(id) {
     if (!confirm(t('schedule.deleteLessonConfirm') || t('confirmDelete') || 'Delete this lesson?')) return;
     const data = getData();
@@ -984,17 +1280,21 @@
   }
 
   function _openHobbyModal(id) {
+    ensureScheduleModals();
     const modal = document.getElementById('hobby-modal');
     if (!modal) return;
     if (id) {
       const data  = getData();
       const hobby = (data.hobbies || []).find(h => h.id === id);
       if (hobby) {
+        const scopedDate = (_pendingEdit && _pendingEdit.type === 'hobby' && _pendingEdit.id === id) ? _pendingEdit.date : '';
+        const occ = (scopedDate && window.state && window.state._occurrenceFor)
+          ? window.state._occurrenceFor(hobby, scopedDate) : hobby;
         document.getElementById('hobby-id').value    = hobby.id;
-        document.getElementById('hobby-name').value  = hobby.name;
+        document.getElementById('hobby-name').value  = occ.name;
         document.getElementById('hobby-day').value   = hobby.day;
-        window.components.setTimePicker('hobby-start', hobby.start);
-        window.components.setTimePicker('hobby-end', hobby.end);
+        window.components.setTimePicker('hobby-start', occ.start);
+        window.components.setTimePicker('hobby-end', occ.end);
         loadRecurrence('hobby', hobby);
         document.getElementById('hobby-modal-title').textContent = t('editHobby') || 'Edit Hobby';
       }
@@ -1010,6 +1310,8 @@
     document.getElementById('hobby-conflict-warning').classList.add('hidden');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    if (modal._focusCleanup) modal._focusCleanup();
+    modal._focusCleanup = window.components.setupDialogFocus(modal, () => _closeModal('hobby-modal'));
   }
 
   function _saveHobby() {
@@ -1056,18 +1358,37 @@
       startDate: rule.startDate,
       date: rule.freq === 'none' ? rule.startDate : undefined
     };
-    if (id) {
-      const idx = data.hobbies.findIndex(h => h.id === id);
-      if (idx !== -1) data.hobbies[idx] = { ...data.hobbies[idx], ...record };
-    } else {
-      data.hobbies.push({ id: `hobby_${Date.now()}`, ...record });
+    const scopedDate = _pendingEdit && _pendingEdit.type === 'hobby' && _pendingEdit.id === id
+      ? _pendingEdit.date : null;
+    const apply = scope => {
+      if (!id) {
+        data.hobbies.push({ id: `hobby_${Date.now()}`, ...record });
+      } else if (scopedDate && existing) {
+        const override = { start, end, name };
+        const followingChanges = { ...record, recurrence: rule };
+        const added = window.recurrence.applyEditScope(existing, scopedDate, scope, scope === 'one' ? override : followingChanges);
+        if (added) data.hobbies.push(added);
+      } else {
+        const idx = data.hobbies.findIndex(h => h.id === id);
+        if (idx !== -1) data.hobbies[idx] = { ...data.hobbies[idx], ...record };
+      }
+      _pendingEdit = null;
+      window.storage && window.storage.saveAll(data);
+      _closeModal('hobby-modal');
+      refreshActiveView();
+    };
+
+    if (id && scopedDate && window.recurrence.normalizeRecurrence(existing).freq !== 'none') {
+      window.components.showScopeDialog({
+        title: t('repeat.editScope'),
+        message: name,
+      }).then(scope => { if (scope) apply(scope); });
+      return;
     }
-    window.storage && window.storage.saveAll(data);
-    _closeModal('hobby-modal');
-    render();
+    apply('all');
   }
 
-  function _editHobby(id)   { _openHobbyModal(id); }
+  function _editHobby(id)   { _pendingEdit = null; _openHobbyModal(id); }
   function _deleteHobby(id) {
     if (!confirm(t('schedule.deleteHobbyConfirm') || t('confirmDelete') || 'Delete this hobby?')) return;
     const data = getData();
@@ -1082,101 +1403,123 @@
     return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
   }
 
-  function askScope(message, cb) {
-    const overlay = document.createElement('div');
-    overlay.className = 'fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4';
-    overlay.innerHTML = `
-      <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-sm p-6">
-        <p class="mb-4 text-sm">${message}</p>
-        <div class="space-y-2">
-          <button data-scope="one" class="w-full border rounded-xl py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800">${t('repeat.thisOnly')}</button>
-          <button data-scope="following" class="w-full border rounded-xl py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800">${t('repeat.thisAndFollowing')}</button>
-          <button data-scope="all" class="w-full btn-primary py-2 text-sm">${t('repeat.all')}</button>
-          <button data-scope="cancel" class="w-full py-2 text-sm text-gray-500">${t('cancel') || 'Cancel'}</button>
-        </div>
-      </div>`;
-    overlay.addEventListener('click', ev => {
-      const scope = ev.target.closest('[data-scope]')?.dataset.scope;
-      if (!scope) return;
-      overlay.remove();
-      if (scope !== 'cancel') cb(scope);
-    });
-    document.body.appendChild(overlay);
-  }
-
   function findSeries(type, id, data) {
     if (type === 'lesson') return [...(data.lessons || []), ...(data.privateLessons || [])].find(l => l.id === id);
-    return (data.hobbies || []).find(h => h.id === id);
+    if (type === 'hobby') return (data.hobbies || []).find(h => h.id === id);
+    if (type === 'task') return (data.tasks || []).find(t => t.id === id);
+    return null;
   }
 
   function removeSeries(type, id, data) {
     if (type === 'lesson') {
       data.lessons = (data.lessons || []).filter(l => l.id !== id);
       data.privateLessons = (data.privateLessons || []).filter(l => l.id !== id);
-    } else {
+    } else if (type === 'hobby') {
       data.hobbies = (data.hobbies || []).filter(h => h.id !== id);
+    } else if (type === 'task') {
+      data.tasks = (data.tasks || []).filter(t => t.id !== id);
     }
   }
 
   function _deleteOccurrence(type, id, date) {
     const data = getData();
+    if (type === 'study') {
+      if (!confirm(t('confirmDelete') || 'Delete this study session?')) return;
+      data.studySessions = (data.studySessions || []).filter(s => s.id !== id);
+      window.storage && window.storage.saveAll(data);
+      _closeDetail();
+      refreshActiveView();
+      return;
+    }
+
+    if (type === 'school') {
+      _deleteSchool(id, date, data);
+      return;
+    }
+
     const item = findSeries(type, id, data);
     if (!item) return;
-    askScope(t('repeat.deleteScope') || 'Delete recurring event', scope => {
-      const rule = window.recurrence.normalizeRecurrence(item);
-      if (scope === 'all') {
-        removeSeries(type, id, data);
-      } else {
-        rule.exceptions = [...(rule.exceptions || [])];
-        if (scope === 'one') {
-          if (date && !rule.exceptions.includes(date)) rule.exceptions.push(date);
-        } else if (scope === 'following') {
-          if (date) rule.end = { type: 'until', until: addDaysStr(date, -1) };
-        }
-        item.recurrence = rule;
-      }
+    const rule = window.recurrence.normalizeRecurrence(item);
+    const repeats = rule.freq !== 'none';
+    const finish = scope => {
+      if (!scope) return;
+      if (scope !== 'all' && !date) scope = 'all';
+      const result = window.recurrence.applyDeleteScope(item, date, scope);
+      if (result.remove) removeSeries(type, id, data);
       window.storage && window.storage.saveAll(data);
-      _closeModal('event-detail-modal');
-      render();
-    });
+      _closeDetail();
+      refreshActiveView();
+    };
+    if (!repeats || !date) {
+      if (!confirm(t('confirmDelete') || 'Delete?')) return;
+      finish('all');
+      return;
+    }
+    window.components.showScopeDialog({
+      title: t('repeat.deleteScope'),
+      message: item.title || item.name || item.subject || '',
+    }).then(finish);
   }
 
-  function _editSeries(type, id) {
-    _closeModal('event-detail-modal');
+  function _editOccurrence(type, id, date) {
+    _closeDetail();
+    _pendingEdit = date ? { type, id, date } : null;
     if (type === 'lesson') _openLessonModal(id);
-    else _openHobbyModal(id);
+    else if (type === 'hobby') _openHobbyModal(id);
+    else if (type === 'task') window.tasksUI && window.tasksUI._openEditModal(id, date);
+    else if (type === 'school') _openSchoolModal(id, date);
+  }
+
+  function _editSeries(type, id, date) { _editOccurrence(type, id, date); }
+
+  function findEventSource(type, id, data) {
+    if (type === 'lesson') return [...(data.lessons || []), ...(data.privateLessons || [])].find(l => l.id === id);
+    if (type === 'hobby') return (data.hobbies || []).find(h => h.id === id);
+    if (type === 'task') return (data.tasks || []).find(t => t.id === id);
+    if (type === 'school') {
+      const schoolDays = Object.entries(data.schedule || {}).map(([day, d]) => ({ ...d, day, id: d.id || `school_${day}` }));
+      return schoolDays.find(s => s.id === id) || (data.schoolEvents || []).find(s => s.id === id);
+    }
+    if (type === 'study') return (data.studySessions || []).find(s => s.id === id);
+    return null;
   }
 
   function _onCardClick(el) {
     const id   = el.dataset.id;
     const type = el.dataset.type;
     const data = getData();
-    let item   = null;
-
-    if (type === 'lesson') item = [...(data.lessons || []), ...(data.privateLessons || [])].find(l => l.id === id);
-    if (type === 'hobby')  item = (data.hobbies  || []).find(h => h.id === id);
-    if (type === 'task')   item = (data.tasks    || []).find(t => t.id === id);
+    const occurrenceDate = el.dataset.date || '';
+    const item = findEventSource(type, id, data);
 
     const modal   = document.getElementById('event-detail-modal');
     const content = document.getElementById('event-detail-content');
     if (!modal || !content) return;
 
     if (item) {
-      const occurrenceDate = el.dataset.date || '';
       const rule = window.recurrence ? window.recurrence.normalizeRecurrence(item) : { freq: 'none' };
-      const actions = (type === 'lesson' || type === 'hobby') && rule.freq !== 'none'
+      const occ = (occurrenceDate && window.state && window.state._occurrenceFor)
+        ? window.state._occurrenceFor(item, occurrenceDate) : item;
+      const canEdit = ['lesson', 'hobby', 'school', 'task'].includes(type);
+      const actions = canEdit
         ? `<div class="flex gap-2 mt-4">
-             <button class="flex-1 btn-primary text-sm" onclick="scheduleUI._editSeries('${type}','${item.id}')">${t('edit') || 'Edit'}</button>
-             <button class="flex-1 border border-red-300 text-red-500 rounded-xl py-2 text-sm"
+             <button id="event-detail-edit" class="flex-1 btn-primary text-sm"
+                     onclick="scheduleUI._editOccurrence('${type}','${item.id}','${occurrenceDate}')">${t('edit') || 'Edit'}</button>
+             <button id="event-detail-delete" class="flex-1 border border-red-300 text-red-500 rounded-xl py-2 text-sm"
                      onclick="scheduleUI._deleteOccurrence('${type}','${item.id}','${occurrenceDate}')">${t('delete') || 'Delete'}</button>
            </div>`
-        : '';
+        : `<div class="mt-4"><button class="w-full border border-red-300 text-red-500 rounded-xl py-2 text-sm"
+                     onclick="scheduleUI._deleteOccurrence('${type}','${item.id}','${occurrenceDate}')">${t('delete') || 'Delete'}</button></div>`;
+      const title = occ.label || occ.title || occ.name || `${type} ${rule.freq !== 'none' ? `· ${recurrenceLabel(item)}` : ''}`;
+      const startTime = occ.start || occ.time;
+      const endTime = occ.end || (occ.time ? minutesToTime(timeToMinutes(occ.time) + 30) : '');
       content.innerHTML = `
-        <h4 class="font-bold text-lg mb-3">${item.label || item.title || item.name || ''}</h4>
-        <p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('type') || 'Type'}:</strong> ${type}</p>
-          ${item.start ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('time') || 'Time'}:</strong> ${window.components.formatTimeRange(item.start, item.end)}</p>` : ''}
-        ${item.location ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('location') || 'Location'}:</strong> ${item.location}</p>` : ''}
-        ${item.notes ? `<p class="text-sm text-gray-600 dark:text-gray-400 mt-2">${item.notes}</p>` : ''}
+        <h3 id="event-detail-title" class="font-bold text-lg mb-3">${title}</h3>
+        <p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('type') || 'Type'}:</strong> ${t('eventType.' + type) || type}</p>
+        ${startTime ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('time') || 'Time'}:</strong> ${window.components.formatTimeRange(startTime, endTime)}</p>` : ''}
+        ${occurrenceDate ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('date') || 'Date'}:</strong> ${window.components.formatDate(occurrenceDate)}</p>` : ''}
+        ${rule.freq !== 'none' ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('repeat.summary')}:</strong> ${recurrenceLabel(item)}</p>` : ''}
+        ${occ.location ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('location') || 'Location'}:</strong> ${occ.location}</p>` : ''}
+        ${occ.notes ? `<p class="text-sm text-gray-600 dark:text-gray-400 mt-2">${occ.notes}</p>` : ''}
         ${actions}`;
     } else {
       content.innerHTML = `<p class="text-sm text-gray-600">${el.querySelector('.font-semibold')?.textContent || ''}</p>`;
@@ -1184,6 +1527,11 @@
 
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    const box = document.getElementById('event-detail-box');
+    if (_detailCleanup) _detailCleanup();
+    _detailCleanup = window.components && window.components.setupDialogFocus
+      ? window.components.setupDialogFocus(box, _closeDetail)
+      : null;
   }
 
   /* ─── public API ─────────────────────────────────────── */
@@ -1194,6 +1542,8 @@
     _updateTimeLine,
     _toggleSchoolDay,
     _setSchoolTime,
+    _openSchoolModal,
+    _saveSchool,
     _openLessonModal,
     _updateRecurrenceFields,
     _updateRepeatEnd,
@@ -1208,6 +1558,7 @@
     _deleteHobby,
     _onCardClick,
     _deleteOccurrence,
+    _editOccurrence,
     _editSeries,
   };
 })();

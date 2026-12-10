@@ -405,6 +405,7 @@
       'eventType.lesson':           'Lesson',
       'eventType.hobby':            'Hobby',
       'eventType.study':            'Study',
+      'eventType.task':             'Task',
 
       'nav.dashboard':              'Dashboard',
       'nav.schedule':               'Schedule',
@@ -1121,6 +1122,7 @@
       'eventType.lesson':           'درس',
       'eventType.hobby':            'هواية',
       'eventType.study':            'مذاكرة',
+      'eventType.task':             'مهمة',
 
       'nav.dashboard':              'الرئيسية',
       'nav.schedule':               'الجدول',

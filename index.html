@@ -740,6 +740,17 @@
   <!-- Modal Container -->
   <div id="modal-container" role="dialog" aria-modal="true"></div>
 
+  <!-- Event Detail (global so week/today/dashboard can open it) -->
+  <div id="event-detail-modal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+    <div id="event-detail-box" role="dialog" aria-modal="true" aria-labelledby="event-detail-title"
+         class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-sm p-6 max-h-[90vh] overflow-y-auto">
+      <div id="event-detail-content"></div>
+      <button id="event-detail-close" type="button"
+              class="mt-4 w-full border rounded-lg py-2 hover:bg-gray-50 dark:hover:bg-gray-800"
+              onclick="scheduleUI._closeDetail()">إغلاق</button>
+    </div>
+  </div>
+
   <!-- JS Modules (deferred, in dependency order) -->
   <script defer src="js/i18n.js"></script>
   <script defer src="js/recurrence.js"></script>
