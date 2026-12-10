@@ -1,5 +1,5 @@
 # StudyFlow 🎓
-> A modern, responsive, offline-first Student Life Organizer Progressive Web App (PWA) with Arabic (RTL) & English (LTR) support, smart study scheduling, Pomodoro timer, and conflict detection.
+> A modern, responsive, offline-first Student Life Organizer Progressive Web App (PWA) with an Arabic-first (RTL) interface, smart study scheduling, Pomodoro timer, and conflict detection.
 
 ---
 
@@ -8,17 +8,18 @@
 StudyFlow is designed specifically for students aged 12–18. It runs entirely in the browser with **no backend required** — all data is securely stored in `localStorage` with export/import capabilities.
 
 ### 1. 🌐 Language & Theme
-- **Bilingual**: Full **Arabic (العربية, RTL)** and **English (LTR)** support with instant toggle remembered across sessions.
+- **Arabic-first (RTL)**: The UI starts in Arabic. Complete English strings remain bundled, but the app enforces Arabic at startup (`js/app.js`).
 - **Theme**: Clean **Light** and **Dark** modes with automatic system detection and persistent preference.
 - **Youth-friendly UI**: Rounded card design, high color contrast, smooth micro-animations, and responsive layout (mobile bottom bar + desktop sidebar).
 
 ### 2. 🚀 First-Launch Onboarding Wizard
-- Step 1: Student name & language selection.
-- Step 2: Add subjects with customized colors (e.g. Mathematics, Physics, Chemistry).
-- Step 3: School schedule for each weekday (Mon–Sun) with "Going to school" toggles and start/end times.
-- Step 4: Private lessons / after-school classes (day, time range, location).
-- Step 5: Hobbies and extracurriculars (days and time ranges).
-- Step 6: Confirmation & immediate transition to the Dashboard.
+1. Student name.
+2. Curriculum / grade selection (auto-fills subjects).
+3. Subjects with customized colors (Mathematics, Physics, Chemistry, …).
+4. School schedule for each weekday (Saturday–Friday) with "Going to school" toggles and start/end times.
+5. Private lessons / after-school classes (day, time range, location).
+6. Hobbies and extracurriculars (days and time ranges).
+7. Confirmation & immediate transition to the Dashboard.
 
 ### 3. 📅 Visual Timetable & Schedules
 - **Week View**: 7-day grid showing color-coded school hours, private lessons, hobbies, tasks, and study sessions.
@@ -77,6 +78,13 @@ StudyFlow/
 ├── manifest.json           # PWA Manifest (standalone display, theme, icons)
 ├── sw.js                   # Service Worker (network-first caching with offline fallback)
 ├── README.md               # Documentation & setup guide
+├── CHANGELOG.md            # Release history
+├── ISSUES.md               # Fixed issues & known limitations
+├── PROJECT_BRIEF.md        # Stage-1 audit brief
+├── server.js               # Static dev server + Gemini proxy (/api/generate)
+├── package.json            # Test scripts & Playwright dev dependency
+├── playwright.config.js    # Playwright config (full Chromium channel)
+├── tests/                  # Playwright smoke & regression specs
 ├── icons/                  # PWA application icons
 │   ├── icon-192.png        # 192x192 PNG icon
 │   ├── icon-512.png        # 512x512 PNG icon
@@ -92,7 +100,7 @@ StudyFlow/
     ├── app.js              # Application entry point, shell mount, lifecycle
     └── ui/                 # UI components and view controllers
         ├── components.js   # Toast, modal, navbars, badges, FAB quick-add
-        ├── onboarding.js   # 6-step interactive first-launch wizard
+        ├── onboarding.js   # 7-step interactive first-launch wizard
         ├── dashboard.js    # Home page (today's schedule, next item, tasks, countdowns)
         ├── schedule.js     # Week grid & Today timetable, school/lessons/hobbies
         ├── tasks.js        # Tasks manager with filters and priority badges
@@ -106,26 +114,34 @@ StudyFlow/
 
 ## 🚀 Running Locally
 
-No build step or Node.js compilation is needed. StudyFlow is pure vanilla web technology!
+No build step is needed. StudyFlow is pure vanilla web technology.
 
-### Option A: Python Built-in Server (Recommended)
-Open a terminal in the `StudyFlow` directory:
+### Recommended: bundled Node server
 ```bash
-# Python 3
+node server.js
+```
+Then visit **`http://localhost:3000`**. This also serves the optional `/api/generate` Gemini proxy.
+
+### Alternatives
+```bash
 python -m http.server 8080
-```
-Then visit: **`http://localhost:8080`**
-
-### Option B: Node.js `serve` / `http-server`
-```bash
-# Using npx (no install needed)
-npx serve .
 # or
-npx http-server -p 8080
+npx serve .
 ```
 
-### Option C: VS Code Live Server
-Right-click `index.html` in VS Code and select **"Open with Live Server"**.
+> Voice/AI features need the Node server and a `.env` with `GEMINI_API_KEY`.
+
+---
+
+## 🧪 Automated Tests
+
+```bash
+npm install
+npx playwright install chromium   # once
+npm test
+```
+
+Tests run headless against `http://localhost:3000` (the config starts `node server.js` if needed) with `ar-EG` locale and `Africa/Cairo` timezone. The config uses the full `chromium` channel and blocks service workers so runs are never served from a stale cache.
 
 ---
 
