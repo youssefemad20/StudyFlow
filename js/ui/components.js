@@ -220,8 +220,16 @@
   }
 
   function hideModal() {
-    const overlay = document.getElementById('modal-overlay');
-    if (overlay) overlay.remove();
+    // Clear the whole container, not just the overlay: leftover whitespace
+    // text nodes keep `#modal-container:empty` from matching, leaving an
+    // invisible full-screen layer that swallows every click.
+    const container = document.getElementById('modal-container');
+    if (container) {
+      container.innerHTML = '';
+    } else {
+      const overlay = document.getElementById('modal-overlay');
+      if (overlay) overlay.remove();
+    }
     if (_modalEscHandler) {
       document.removeEventListener('keydown', _modalEscHandler);
       _modalEscHandler = null;

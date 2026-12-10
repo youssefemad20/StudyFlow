@@ -172,16 +172,23 @@
     const actMap = {};
     data.forEach(d => { actMap[d.date] = d.active; });
 
-    // Build 7 squares for the last 7 days
+    // Render exactly the dates the caller computed (keeps the heatmap in sync
+    // with the selected week header). Fall back to the last 7 days if empty.
     const today = new Date();
-    const squares = [];
+    const fallback = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      fallback.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+    }
+    const orderedKeys = (data.length ? data.map(d => d.date) : fallback);
+    const squares = [];
+    for (let i = 0; i < orderedKeys.length; i++) {
+      const key = orderedKeys[i];
+      const d = new Date(key + 'T12:00:00');
       const active = !!actMap[key];
       const dayLabel = days[d.getDay()];
-      const x = (6 - i) * (size + gap);
+      const x = i * (size + gap);
       const fill = resolveColor(active ? 'var(--color-primary)' : 'var(--bg-muted)');
       const stroke = resolveColor(active ? 'var(--color-primary-hover)' : 'var(--border-color)');
       squares.push(`

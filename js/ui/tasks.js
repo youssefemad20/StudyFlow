@@ -236,7 +236,9 @@
               <label class="block text-sm font-medium mb-1">${t('title') || 'Title'} <span class="text-red-500">*</span></label>
               <input type="text" id="task-modal-title-input"
                      placeholder="${t('taskTitlePlaceholder') || 'e.g. Finish math homework'}"
+                     aria-describedby="task-modal-error"
                      class="w-full border rounded-xl px-3 py-2.5 dark:bg-gray-800 dark:border-gray-600 focus:ring-2 focus:ring-indigo-500 outline-none">
+              <p id="task-modal-error" class="hidden mt-1 text-xs text-red-600 dark:text-red-400" role="alert"></p>
             </div>
             <!-- Subject -->
             <div>
@@ -375,7 +377,7 @@
         const colorMap = { low: 'border-orange-500 bg-orange-50 text-orange-800 dark:bg-orange-950 dark:text-orange-200',
                            medium: 'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
                            high:   'border-red-500   bg-red-50   text-red-700   dark:bg-red-950   dark:text-red-300' };
-        btn.classList.add(...colorMap[p].split(' '));
+        btn.classList.add(...colorMap[p].split(/\s+/).filter(Boolean));
       } else {
         btn.classList.add('border-gray-200', 'dark:border-gray-700', 'text-gray-600', 'dark:text-gray-400');
       }
@@ -396,6 +398,8 @@
     document.getElementById('task-modal-time').value         = '';
     document.getElementById('task-modal-notes').value        = '';
     document.getElementById('task-modal-delete-btn').classList.add('hidden');
+    document.getElementById('task-modal-error')?.classList.add('hidden');
+    document.getElementById('task-modal-title-input').classList.remove('border-red-500');
     _applyPriorityStyles();
     modal.classList.remove('hidden');
     modal.classList.add('flex');
@@ -418,6 +422,8 @@
     document.getElementById('task-modal-time').value                 = task.time || '';
     document.getElementById('task-modal-notes').value                = task.notes || '';
     document.getElementById('task-modal-delete-btn').classList.remove('hidden');
+    document.getElementById('task-modal-error')?.classList.add('hidden');
+    document.getElementById('task-modal-title-input').classList.remove('border-red-500');
     _applyPriorityStyles();
     modal.classList.remove('hidden');
     modal.classList.add('flex');
@@ -441,11 +447,18 @@
     const priority = selectedPriority;
 
     if (!title) {
-      document.getElementById('task-modal-title-input').classList.add('border-red-500');
-      alert(t('titleRequired') || 'Task title is required.');
+      const input = document.getElementById('task-modal-title-input');
+      const error = document.getElementById('task-modal-error');
+      input.classList.add('border-red-500');
+      if (error) {
+        error.textContent = t('titleRequired') || 'Task title is required.';
+        error.classList.remove('hidden');
+      }
+      input.focus();
       return;
     }
     document.getElementById('task-modal-title-input').classList.remove('border-red-500');
+    document.getElementById('task-modal-error')?.classList.add('hidden');
 
     const data = getData();
     if (!data.tasks) data.tasks = [];

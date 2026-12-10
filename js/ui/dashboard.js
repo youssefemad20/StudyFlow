@@ -46,7 +46,13 @@
     // School schedule
     const sched = data.schedule && data.schedule[day];
     if (sched && sched.going) {
-      events.push({ type: 'school', label: t('dashboard.school'), start: sched.start, end: sched.end, color: 'var(--color-primary)' });
+      events.push({
+        type: 'school',
+        label: t('dashboard.school'),
+        start: sched.start || '08:00',
+        end: sched.end || '14:00',
+        color: 'var(--color-primary)',
+      });
     }
 
     // Private lessons for today (check both data.lessons and data.privateLessons)
@@ -88,8 +94,10 @@
       });
     });
 
-    // Sort by start time
-    return events.sort((a, b) => a.start.localeCompare(b.start));
+    // Drop malformed events and sort by start time
+    return events
+      .filter(ev => typeof ev.start === 'string' && /^\d{1,2}:\d{2}$/.test(ev.start))
+      .sort((a, b) => a.start.localeCompare(b.start));
   }
 
   /* ─── Next-up: nearest event starting within 2 hours ─── */
@@ -97,7 +105,9 @@
     const now = new Date();
     const nowMins = now.getHours() * 60 + now.getMinutes();
     return events.find(ev => {
+      if (typeof ev.start !== 'string') return false;
       const [h, m] = ev.start.split(':').map(Number);
+      if (!Number.isFinite(h) || !Number.isFinite(m)) return false;
       const evMins = h * 60 + m;
       return evMins > nowMins && evMins - nowMins <= 120;
     }) || null;

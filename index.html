@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#C8372D" />
   <meta name="description" content="StudyFlow – Student life organizer" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="StudyFlow" />
@@ -439,6 +440,14 @@
       padding: 1rem;
     }
     #modal-container:empty { display: none; }
+
+    /* Hide app chrome while the onboarding wizard owns the screen */
+    body.onboarding-active #sidebar-nav,
+    body.onboarding-active #sidebar-slot,
+    body.onboarding-active #bottom-nav,
+    body.onboarding-active #mobile-sidebar-toggle,
+    body.onboarding-active #sidebar-backdrop,
+    body.onboarding-active #quick-add-fab { display: none !important; }
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -603,6 +612,15 @@
     #mobile-sidebar-toggle:hover { background: var(--bg-muted); }
     #sidebar-backdrop { display: none; }
     .sidebar-nav-item svg { margin-inline-end: 0.125rem; }
+
+    /* The dark wordmark would disappear on the dark-brown sidebar; give it a
+       cream plate only in dark mode so brand identity is preserved. */
+    html.dark #sidebar-nav img.sidebar-label {
+      background: rgb(var(--warm-brown-50));
+      border-radius: 0.5rem;
+      padding: 2px 6px;
+      box-sizing: content-box;
+    }
     .quick-add-fab { inset-inline-end: 1.25rem; bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
     .ai-assistant-fab { inset-inline-start: 1.25rem; bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
     #fab-main { width: 3.5rem; height: 3.5rem; }

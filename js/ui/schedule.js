@@ -98,7 +98,7 @@
       if (occursOn(l, dateStr)) {
         events.push({
           type: 'lesson',
-          label: l.subject || l.name || 'Lesson',
+          label: l.name || l.subject || 'Lesson',
           start: l.start,
           end:   l.end,
           location: l.location || '',
@@ -158,7 +158,7 @@
     const color = TYPE_COLORS[type] || TYPE_COLORS.task;
     const loc   = item.location ? `<span class="text-xs opacity-70 ml-1">📍${item.location}</span>` : '';
     return `
-      <div class="event-card border-l-4 rounded-lg px-2 py-1 mb-1 cursor-pointer text-xs select-none ${color}"
+      <div class="event-card h-full overflow-hidden border-l-4 rounded-lg px-2 py-1 cursor-pointer text-xs select-none ${color}"
            data-id="${item.id || ''}" data-type="${type}"
            onclick="scheduleUI._onCardClick(this)">
         <div class="font-semibold truncate">${item.label}</div>
@@ -172,11 +172,17 @@
     const todayKey = getTodayKey();
 
     const timeSlots = [];
-    for (let h = HOUR_START; h <= HOUR_END; h++) {
+    for (let h = HOUR_START; h < HOUR_END; h++) {
       timeSlots.push(`${String(h).padStart(2,'0')}:00`);
     }
 
-    // Build columns
+    // Build columns. Events are absolutely positioned so each occurrence is a
+    // single block spanning its real duration (previously school was repeated
+    // once per hour row).
+    const ROW_H = 3; // rem per hour
+    const HEADER_H = 3.25; // rem
+    const bodyRem = (HOUR_END - HOUR_START) * ROW_H;
+
     const columns = DAY_KEYS.map((key, idx) => {
       const diff = idx - ((today.getDay() + 1) % 7);
       const d    = new Date(today);
@@ -185,45 +191,51 @@
       const isToday = key === todayKey;
       const events  = getEventsForDay(key, data, localDateString(d));
 
-      // Map events to hour rows
-      const slotMap = {};
-      events.forEach(ev => {
-        const startH = Math.max(HOUR_START, Math.floor(timeToMinutes(ev.start) / 60));
-        const endH   = Math.min(HOUR_END,   Math.ceil(timeToMinutes(ev.end)   / 60));
-        for (let h = startH; h < endH; h++) {
-          const slot = `${String(h).padStart(2,'0')}:00`;
-          if (!slotMap[slot]) slotMap[slot] = [];
-          slotMap[slot].push(ev);
-        }
-      });
+      const hourLines = [];
+      for (let h = HOUR_START; h <= HOUR_END; h++) {
+        hourLines.push(
+          `<div class="absolute inset-x-0 border-t border-gray-100 dark:border-gray-700" style="top:${(h - HOUR_START) * ROW_H}rem"></div>`
+        );
+      }
 
-      const rows = timeSlots.map(slot => {
-        const slotEvents = slotMap[slot] || [];
-        const cards = slotEvents.map(ev => renderEventCard(ev, ev.type)).join('');
-        return `<div class="time-slot border-t border-gray-100 dark:border-gray-700 min-h-[3rem] relative px-1">${cards}</div>`;
+      const blocks = events.map(ev => {
+        const rawStart = timeToMinutes(ev.start);
+        const rawEnd   = timeToMinutes(ev.end);
+        if (!Number.isFinite(rawStart) || !Number.isFinite(rawEnd)) return '';
+        const startM = Math.max(HOUR_START * 60, Math.min(HOUR_END * 60, rawStart));
+        const endM   = Math.max(startM + 15, Math.min(HOUR_END * 60, rawEnd));
+        const top    = ((startM - HOUR_START * 60) / 60) * ROW_H;
+        const height = Math.max(((endM - startM) / 60) * ROW_H, 1.5);
+        return `<div class="absolute inset-x-0.5 overflow-hidden" style="top:${top}rem;height:${height}rem;z-index:1">
+          ${renderEventCard(ev, ev.type)}
+        </div>`;
       }).join('');
 
       return `
-        <div class="day-col flex flex-col min-w-[8rem] ${isToday ? 'bg-indigo-50 dark:bg-indigo-950 rounded-xl' : ''}">
+        <div class="day-col flex flex-col flex-1 min-w-[8rem] ${isToday ? 'bg-indigo-50 dark:bg-indigo-950 rounded-xl' : ''}">
           <div class="day-header sticky top-0 z-10 text-center py-2 font-semibold text-sm
                       ${isToday ? 'text-indigo-600 dark:text-indigo-300' : 'text-gray-600 dark:text-gray-400'}
-                      bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700">
+                      bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700" style="height:${HEADER_H}rem">
             ${t('day_' + key.slice(0,3)) || DAYS_EN[idx].slice(0,3)}<br>
             <span class="text-xs font-normal opacity-70">${dateStr}</span>
           </div>
-          ${rows}
+          <div class="relative" style="height:${bodyRem}rem">
+            ${hourLines.join('')}
+            ${blocks}
+          </div>
         </div>`;
     }).join('');
 
     // Time gutter
     const timeGutter = timeSlots.map(slot =>
-      `<div class="text-right pr-2 text-xs text-gray-400 dark:text-gray-600 border-t border-gray-100 dark:border-gray-700 min-h-[3rem] leading-[3rem]">${slot}</div>`
+      `<div class="text-right pr-2 text-xs text-gray-400 dark:text-gray-600" style="height:${ROW_H}rem;line-height:${ROW_H}rem">${slot}</div>`
     ).join('');
 
     return `
       <div class="week-view-container overflow-x-auto -mx-2">
-        <div class="week-grid flex" style="min-width:600px">
-          <div class="time-gutter flex flex-col min-w-[3.5rem] mt-[3.25rem]">
+        <div class="week-grid flex" style="min-width:640px">
+          <div class="time-gutter flex flex-col min-w-[3.5rem]">
+            <div style="height:${HEADER_H}rem"></div>
             ${timeGutter}
           </div>
           <div class="days-grid flex flex-1 gap-1">
@@ -343,8 +355,14 @@
         </tr>`;
     }).join('');
 
-    // Lessons list
-    const lessonsList = (data.lessons || []).map(l => {
+    // Lessons list (merge legacy privateLessons for older backups)
+    const seenLessonIds = new Set();
+    const lessonSources = [...(data.lessons || []), ...(data.privateLessons || [])].filter(l => {
+      if (l.id && seenLessonIds.has(l.id)) return false;
+      if (l.id) seenLessonIds.add(l.id);
+      return true;
+    });
+    const lessonsList = lessonSources.map(l => {
       const subj = (data.subjects || []).find(s => s.id === l.subject || s.name === l.subject);
       const subjectLabel = subj
         ? ((window.curriculum && window.curriculum.subjectDisplayName(subj, lang)) || subj.name)
@@ -665,7 +683,7 @@
     if (!modal) return;
     if (id) {
       const data   = getData();
-      const lesson = (data.lessons || []).find(l => l.id === id);
+      const lesson = [...(data.lessons || []), ...(data.privateLessons || [])].find(l => l.id === id);
       if (lesson) {
         document.getElementById('lesson-id').value         = lesson.id;
         document.getElementById('lesson-subject').value    = lesson.subject || '';
@@ -781,6 +799,7 @@
     if (!confirm(t('schedule.deleteLessonConfirm') || t('confirmDelete') || 'Delete this lesson?')) return;
     const data = getData();
     data.lessons = (data.lessons || []).filter(l => l.id !== id);
+    data.privateLessons = (data.privateLessons || []).filter(l => l.id !== id);
     window.storage && window.storage.saveAll(data);
     render();
   }
@@ -884,7 +903,7 @@
     const data = getData();
     let item   = null;
 
-    if (type === 'lesson') item = (data.lessons  || []).find(l => l.id === id);
+    if (type === 'lesson') item = [...(data.lessons || []), ...(data.privateLessons || [])].find(l => l.id === id);
     if (type === 'hobby')  item = (data.hobbies  || []).find(h => h.id === id);
     if (type === 'task')   item = (data.tasks    || []).find(t => t.id === id);
 

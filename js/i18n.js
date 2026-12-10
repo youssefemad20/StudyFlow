@@ -629,7 +629,7 @@
       'stats.heatmap':              'Activity Heatmap',
       'stats.pomodoroSessions':     'Pomodoro Sessions',
       'stats.noPomodoroWeek':       'No Pomodoro sessions this week.',
-      'stats.neglectedMsg':         "You haven't studied {name} this week!",
+      'stats.neglectedMsg':         "You haven't studied {subject} this week!",
       'stats.neglectedTip':         'Tip: Schedule even one Pomodoro session for it today.',
       'stats.greatBalance':         'Great balance!',
       'stats.allStudied':           "You've studied all your subjects this week.",
@@ -658,6 +658,7 @@
 
       // ── AI Assistant ─────────────────────────────────────────────────────
       'ai.title':                   'AI Assistant',
+      'ai.openPlanner':             'Open AI assistant',
       'ai.subtitle':                'Smart study planner & text to tasks',
       'ai.plannerTab':              'Study Planner',
       'ai.textToTasksTab':          'Text to Tasks',
@@ -1310,7 +1311,7 @@
       'stats.heatmap':              'خريطة النشاط',
       'stats.pomodoroSessions':     'جلسات بومودورو',
       'stats.noPomodoroWeek':       'لا جلسات بومودورو هذا الأسبوع.',
-      'stats.neglectedMsg':         'لم تذاكر مادة {name} هذا الأسبوع!',
+      'stats.neglectedMsg':         'لم تذاكر مادة {subject} هذا الأسبوع!',
       'stats.neglectedTip':         'نصيحة: خصص جلسة بومودورو واحدة لها اليوم.',
       'stats.greatBalance':         'توازن رائع!',
       'stats.allStudied':           'لقد ذاكرت جميع موادك هذا الأسبوع.',
@@ -1339,6 +1340,7 @@
 
       // ── AI Assistant ─────────────────────────────────────────────────────
       'ai.title':                   'المساعد الذكي',
+      'ai.openPlanner':             'فتح المساعد الذكي',
       'ai.subtitle':                'تخطيط المذاكرة الذكي وتحويل النصوص إلى مهام',
       'ai.plannerTab':              'مخطط المذاكرة',
       'ai.textToTasksTab':          'تحويل النص لمهام',

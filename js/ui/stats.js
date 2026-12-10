@@ -64,7 +64,8 @@
     // Filter sessions in this week
     const weekSessions = pomLog.filter(s => {
       const d = new Date(s.date + 'T12:00:00');
-      return d >= saturday && d <= friday && s.phase === 'focus';
+      // Older/demo logs may omit `phase`; only explicit breaks are excluded.
+      return d >= saturday && d <= friday && s.phase !== 'break';
     });
 
     // Hours per subject
@@ -92,9 +93,14 @@
     const doneTasks  = weekTasks.filter(t => t.done).length;
     const totalTasks = weekTasks.length;
 
-    // Most neglected subject
-    const studiedSubjects = new Set(weekSessions.map(s => s.subject));
-    const neglected = subjects.find(s => !studiedSubjects.has(s.name));
+    // Most neglected subject (match by id first, then by name for legacy logs)
+    const studiedIds = new Set();
+    const studiedNames = new Set();
+    weekSessions.forEach(s => {
+      if (s.subjectId) studiedIds.add(s.subjectId);
+      if (s.subject) studiedNames.add(s.subject);
+    });
+    const neglected = subjects.find(s => !studiedIds.has(s.id) && !studiedNames.has(s.name));
 
     // Streak heatmap (7 days starting Saturday)
     const streakData = [];
@@ -170,7 +176,7 @@
     const neglectedHtml = stats.neglected
       ? `<div class="card border-l-4 border-amber-400 bg-amber-50 dark:bg-amber-900/20">
            <p class="text-sm font-semibold text-amber-700 dark:text-amber-300">⚠️ ${t('stats.neglectedTitle')}</p>
-           <p class="text-sm text-amber-600 dark:text-amber-400 mt-1">${t('stats.neglectedMsg', { subject: escHtml(stats.neglected.name) })}</p>
+           <p class="text-sm text-amber-600 dark:text-amber-400 mt-1">${t('stats.neglectedMsg', { subject: escHtml(getSubjectDisplayName(stats.neglected)) })}</p>
            <p class="text-xs text-amber-500 dark:text-amber-500 mt-1">${t('stats.neglectedTip')}</p>
          </div>`
       : `<div class="card border-l-4 border-orange-400 bg-orange-50 dark:bg-orange-900/20">

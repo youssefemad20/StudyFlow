@@ -117,6 +117,7 @@
     const exams = [...(data.exams || [])].sort((a, b) => new Date(a.date) - new Date(b.date));
     const studySessions = data.studySessions || [];
     const subjects = data.subjects || [];
+    const lang = (window.i18n && i18n.currentLang) || 'en';
 
     const isRtl = document.documentElement.dir === 'rtl';
 
@@ -165,7 +166,6 @@
       `;
     } else {
       html += `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">`;
-      const lang = (window.i18n && i18n.currentLang) || 'en';
       exams.forEach(exam => {
         const subject = subjects.find(s => s.id === exam.subjectId) || { name: t('tasks_no_subject'), color: 'var(--color-primary)' };
         const subjName = (window.curriculum && window.curriculum.subjectDisplayName(subject, lang)) || subject.name;

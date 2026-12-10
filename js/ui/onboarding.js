@@ -433,7 +433,13 @@
 
       toggle?.addEventListener('change', () => {
         const going = toggle.checked;
-        _data.schedule[day] = { ...(_data.schedule[day] || {}), going };
+        const current = _data.schedule[day] || {};
+        _data.schedule[day] = {
+          ...current,
+          going,
+          start: current.start || '08:00',
+          end: current.end || '14:00',
+        };
         if (track) { track.classList.toggle('bg-indigo-500', going); track.classList.toggle('bg-gray-300', !going); track.classList.toggle('dark:bg-gray-600', !going); }
         if (thumb) { 
           const isRtl = document.documentElement.dir === 'rtl';
@@ -654,9 +660,11 @@
 
   /* ─── Step 5: Ready ─── */
   function stepReady() {
-    const subjectsHtml = _data.subjects.map(s =>
-      `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-white font-medium" style="background:${s.color}">${s.name}</span>`
-    ).join(' ');
+    const subjectsHtml = _data.subjects.map(s => {
+      const label = (window.curriculum && window.curriculum.subjectDisplayName &&
+        window.curriculum.subjectDisplayName(s, _data.lang)) || s.name;
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs text-white font-medium" style="background:${s.color}">${label}</span>`;
+    }).join(' ');
 
     const goingDays = WEEKDAYS.filter(d => _data.schedule[d]?.going);
 
@@ -759,11 +767,34 @@
     };
     existing.subjects    = _data.subjects;
     existing.schedule    = _data.schedule;
-    existing.privateLessons = _data.privateLessons;
+
+    // Promote onboarding private lessons into the canonical `lessons` array so
+    // every screen (management, scheduler, notifications, dashboard) sees them.
+    // Keep `privateLessons` for backward compatibility with older backups.
+    const privateLessons = _data.privateLessons || [];
+    const existingLessons = existing.lessons || [];
+    const promoted = privateLessons.map(lesson => {
+      const match = (_data.subjects || []).find(subject =>
+        subject.id === lesson.subjectId ||
+        (subject.name && lesson.name &&
+          subject.name.trim().toLowerCase() === lesson.name.trim().toLowerCase()));
+      return {
+        ...lesson,
+        type: 'private',
+        name: lesson.name,
+        subjectId: match ? match.id : '',
+        subject: match ? match.id : lesson.name,
+      };
+    });
+    existing.lessons = [...existingLessons, ...promoted];
+    // Clear the legacy array now that everything lives in `lessons`, otherwise
+    // deleted/edited lessons would resurface from stale copies.
+    existing.privateLessons = [];
     existing.hobbies     = _data.hobbies;
     if (existing.settings) existing.settings.lang = _data.lang;
 
     window.storage.saveAll(existing);
+    document.body.classList.remove('onboarding-active');
     if (window.app && typeof window.app.setupShell === 'function') {
       window.app.setupShell();
     }
@@ -773,6 +804,8 @@
   /* ─── Main render ─── */
   function render() {
     _step = 0;
+
+    document.body.classList.add('onboarding-active');
 
     const app = document.getElementById('app');
     if (!app) return;
