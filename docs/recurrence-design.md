@@ -1,5 +1,8 @@
 # Recurrence Design Note
 
+> Status: implemented in v17. The engine (`js/recurrence.js`), migration, repeat forms, recurring tasks,
+> and delete scopes are live; per-occurrence edit overrides are supported by the model but not yet exposed in the UI.
+
 ## Goal
 Replace the ad-hoc `recurrence: 'weekly'|'biweekly'|'once'` strings with a Google-Calendar-style
 rule while keeping all existing views working and migrating old data safely.

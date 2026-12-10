@@ -25,6 +25,7 @@ StudyFlow is designed specifically for students aged 12–18. It runs entirely i
 - **Week View**: 7-day grid showing color-coded school hours, private lessons, hobbies, tasks, and study sessions.
 - **Today View**: Vertical timeline of today's commitments with a live current-time indicator line.
 - **Manage Tab**: Direct control over school hours, private tutoring, and recurring hobbies.
+- **Recurrence**: lessons, hobbies, and tasks support daily/weekly/monthly/yearly repeats, intervals, weekday selection, and end dates or counts; times are shown in Arabic 12-hour format.
 
 ### 4. ⚡ Conflict Detection & Smart Resolution
 - When adding any lesson, hobby, or study session that overlaps an existing commitment, StudyFlow detects the conflict, names the overlapping item, and calculates the **nearest available free time slot**.

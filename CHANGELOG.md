@@ -3,6 +3,21 @@
 All notable changes to StudyFlow are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions match the service-worker cache name.
 
+## [v17] — Part A2: Arabic 12-hour time & recurrence
+
+### Added
+- Shared Arabic 12-hour time formatting (`ar-EG-u-nu-latn`, `hour12`) with Latin digits, plus `formatTimeRange`; stored values remain 24-hour `HH:mm`.
+- Reusable accessible 12-hour time picker (`timePicker`, `syncTimePicker`, `setTimePicker`) used by tasks, lessons, hobbies, exams, school hours, and onboarding.
+- Unified recurrence engine (`js/recurrence.js`): `freq` none/daily/weekly/monthly/yearly, `interval`, `byDay`, `monthDay`/`nth`, `end` never/until/count, `exceptions`, `overrides`, and local-date expansion.
+- Google-Calendar-style repeat UI for lessons and hobbies: frequency, interval, weekday checkboxes, end conditions, and first-occurrence date.
+- Recurring tasks with per-date completion (`completedDates`) shown on the tasks page, dashboard, and notifications.
+- Delete scopes for recurring schedule events (this event / this and following / all) backed by `exceptions` and `end.until`; series are listed once in Manage.
+- Migration from legacy recurrence strings (`once` → `none`, `biweekly` → `weekly` interval 2) with a `studyflow_v1_backup_pre_recurrence` backup and `schemaVersion: 2`.
+- Tests for the engine, migration, repeat forms, recurring-task completion, and occurrence deletion.
+
+### Changed
+- Service-worker cache bumped `studyflow-v16` → `studyflow-v17`; new `js/recurrence.js` is precached.
+
 ## [v16] — Part A: bug-fix & test-hardening pass
 
 ### Fixed
