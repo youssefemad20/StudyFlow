@@ -96,6 +96,37 @@
     return '';
   }
 
+  function repeatFields(type) {
+    return `
+      <div class="space-y-2 rounded-xl border border-gray-200 dark:border-gray-700 p-3" data-repeat-extra>
+        <div class="flex items-center gap-2 text-sm">
+          <span class="font-medium">${t('repeat.summary')}</span>
+          <input type="number" min="1" value="1" id="${type}-interval"
+                 class="w-16 border rounded-lg px-2 py-1 dark:bg-gray-800 dark:border-gray-600"
+                 aria-label="${t('repeat.summary')}">
+          <span id="${type}-interval-unit" class="text-gray-500 dark:text-gray-400">${t('repeat.unitWeeks')}</span>
+        </div>
+        <div id="${type}-weekdays" class="hidden flex flex-wrap gap-1">
+          ${DAY_KEYS.map(k => `
+            <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-gray-200 dark:border-gray-700 text-xs cursor-pointer">
+              <input type="checkbox" data-repeat-day value="${k}" class="accent-indigo-600">
+              <span>${t('day_' + k)}</span>
+            </label>`).join('')}
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-sm">
+          <select id="${type}-end-type" onchange="scheduleUI._updateRepeatEnd('${type}')"
+                  class="border rounded-lg px-2 py-1 dark:bg-gray-800 dark:border-gray-600">
+            <option value="never">${t('repeat.forever')}</option>
+            <option value="until">${t('repeat.until')}</option>
+            <option value="count">${t('repeat.count')}</option>
+          </select>
+          <input type="date" id="${type}-end-until" class="hidden border rounded-lg px-2 py-1 dark:bg-gray-800 dark:border-gray-600">
+          <input type="number" min="1" value="10" id="${type}-end-count"
+                 class="hidden w-20 border rounded-lg px-2 py-1 dark:bg-gray-800 dark:border-gray-600">
+        </div>
+      </div>`;
+  }
+
   /** Collect all events for a given day key */
   function getEventsForDay(dayKey, data, dateStr) {
     const events = [];
@@ -196,7 +227,7 @@
     const loc   = item.location ? `<span class="text-xs opacity-70 ml-1">📍${item.location}</span>` : '';
     return `
       <div class="event-card h-full overflow-hidden border-l-4 rounded-lg px-2 py-1 cursor-pointer text-xs select-none ${color}"
-           data-id="${item.id || ''}" data-type="${type}"
+           data-id="${item.id || ''}" data-type="${type}" data-date="${item.occurrenceDate || ''}"
            onclick="scheduleUI._onCardClick(this)">
         <div class="font-semibold truncate">${item.label}</div>
         <div class="opacity-80">${window.components.formatTimeRange(item.start, item.end)}${loc}</div>
@@ -364,8 +395,8 @@
     const daysOptions = DAY_KEYS.map((k, i) =>
       `<option value="${k}">${t('day_' + k) || DAYS_EN[i]}</option>`
     ).join('');
-    const recurrenceOptions = ['weekly', 'biweekly', 'once'].map(value =>
-      `<option value="${value}">${t(value)}</option>`
+    const recurrenceOptions = ['none', 'daily', 'weekly', 'monthly', 'yearly', 'schoolDays'].map(value =>
+      `<option value="${value}">${t('repeat.' + value)}</option>`
     ).join('');
 
     // School days table
@@ -510,10 +541,11 @@
                 </select>
               </div>
             </div>
-            <div id="lesson-recurrence-date-wrap" class="hidden">
+            <div id="lesson-recurrence-date-wrap">
               <label class="block text-sm font-medium mb-1">${t('firstOccurrence')}</label>
               <input type="date" id="lesson-recurrence-date" onchange="scheduleUI._setRecurrenceDate('lesson')" class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
             </div>
+            ${repeatFields('lesson')}
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-sm font-medium mb-1">${t('startTime') || 'Start'}</label>
@@ -564,10 +596,11 @@
                 ${recurrenceOptions}
               </select>
             </div>
-            <div id="hobby-recurrence-date-wrap" class="hidden">
+            <div id="hobby-recurrence-date-wrap">
               <label class="block text-sm font-medium mb-1">${t('firstOccurrence')}</label>
               <input type="date" id="hobby-recurrence-date" onchange="scheduleUI._setRecurrenceDate('hobby')" class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
             </div>
+            ${repeatFields('hobby')}
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-sm font-medium mb-1">${t('startTime') || 'Start'}</label>
@@ -730,10 +763,7 @@
         window.components.setTimePicker('lesson-start', lesson.start);
         window.components.setTimePicker('lesson-end', lesson.end);
         document.getElementById('lesson-location').value   = lesson.location || '';
-        document.getElementById('lesson-recurrence').value = lesson.recurrence || 'weekly';
-        document.getElementById('lesson-recurrence-date').value = lesson.recurrence === 'once'
-          ? lesson.date || ''
-          : lesson.recurrence === 'biweekly' ? lesson.startDate || '' : '';
+        loadRecurrence('lesson', lesson);
         document.getElementById('lesson-modal-title').textContent = t('editLesson') || 'Edit Lesson';
       }
     } else {
@@ -742,8 +772,7 @@
       window.components.setTimePicker('lesson-start', '16:00');
       window.components.setTimePicker('lesson-end', '17:00');
       document.getElementById('lesson-location').value = '';
-      document.getElementById('lesson-recurrence').value = 'weekly';
-      document.getElementById('lesson-recurrence-date').value = '';
+      loadRecurrence('lesson', { day: DAY_KEYS[0], recurrence: { freq: 'weekly', interval: 1, byDay: [DAY_KEYS[0]], end: { type: 'never' }, startDate: localDateString(new Date()) } });
       document.getElementById('lesson-modal-title').textContent = t('addLesson') || 'Add Lesson';
     }
     _updateRecurrenceFields('lesson');
@@ -752,22 +781,120 @@
     modal.classList.add('flex');
   }
 
+  function checkedRepeatDays(type) {
+    return Array.from(document.querySelectorAll(`#${type}-weekdays input[data-repeat-day]:checked`)).map(i => i.value);
+  }
+
+  function setRepeatDays(type, days) {
+    const set = new Set(days || []);
+    document.querySelectorAll(`#${type}-weekdays input[data-repeat-day]`).forEach(input => {
+      input.checked = set.has(input.value);
+    });
+  }
+
   function _updateRecurrenceFields(type) {
     const recurrence = document.getElementById(`${type}-recurrence`).value;
     const dateInput = document.getElementById(`${type}-recurrence-date`);
-    const dateWrap = document.getElementById(`${type}-recurrence-date-wrap`);
     const dayInput = document.getElementById(`${type}-day`);
-    const needsDate = recurrence !== 'weekly';
-    dateWrap.classList.toggle('hidden', !needsDate);
-    dateInput.required = needsDate;
+    const daysWrap = document.getElementById(`${type}-weekdays`);
+    const intervalInput = document.getElementById(`${type}-interval`);
+    const showDays = recurrence === 'weekly' || recurrence === 'schoolDays';
+    const repeating = recurrence !== 'none';
+
+    dateInput.required = false;
     dateInput.min = localDateString(new Date());
-    dayInput.disabled = needsDate;
-    if (needsDate && dateInput.value) _setRecurrenceDate(type);
+    if (!dateInput.value) dateInput.value = localDateString(new Date());
+    daysWrap.classList.toggle('hidden', !showDays);
+    dayInput.disabled = recurrence !== 'weekly';
+
+    if (recurrence === 'schoolDays') {
+      setRepeatDays(type, DAY_KEYS.slice());
+    } else if (recurrence === 'weekly' && checkedRepeatDays(type).length === 0) {
+      setRepeatDays(type, [dayInput.value || DAY_KEYS[0]]);
+    }
+
+    const units = {
+      none: 'repeat.unitDays',
+      daily: 'repeat.unitDays',
+      weekly: 'repeat.unitWeeks',
+      schoolDays: 'repeat.unitWeeks',
+      monthly: 'repeat.unitMonths',
+      yearly: 'repeat.unitYears'
+    };
+    document.getElementById(`${type}-interval-unit`).textContent = t(units[recurrence] || 'repeat.unitWeeks');
+    intervalInput.disabled = !repeating || recurrence === 'schoolDays';
+    if (intervalInput.disabled) intervalInput.value = '1';
+    _updateRepeatEnd(type);
+  }
+
+  function _updateRepeatEnd(type) {
+    const value = document.getElementById(`${type}-end-type`).value;
+    const until = document.getElementById(`${type}-end-until`);
+    const count = document.getElementById(`${type}-end-count`);
+    until.classList.toggle('hidden', value !== 'until');
+    count.classList.toggle('hidden', value !== 'count');
+    until.min = localDateString(new Date());
+    if (value === 'until' && !until.value) until.value = localDateString(new Date());
   }
 
   function _setRecurrenceDate(type) {
     const date = document.getElementById(`${type}-recurrence-date`).value;
-    if (date) document.getElementById(`${type}-day`).value = dateDayKey(date);
+    if (!date) return;
+    document.getElementById(`${type}-day`).value = dateDayKey(date);
+    if (document.getElementById(`${type}-recurrence`).value === 'weekly' && checkedRepeatDays(type).length === 0) {
+      setRepeatDays(type, [dateDayKey(date)]);
+    }
+  }
+
+  function buildRecurrence(type, existing) {
+    const picked = document.getElementById(`${type}-recurrence`).value;
+    const freq = picked === 'schoolDays' ? 'weekly' : picked;
+    let byDay = [];
+    if (picked === 'schoolDays') byDay = DAY_KEYS.slice();
+    else if (freq === 'weekly') byDay = checkedRepeatDays(type);
+    if (freq === 'weekly' && byDay.length === 0) {
+      byDay = [document.getElementById(`${type}-day`).value || DAY_KEYS[0]];
+    }
+    const startDate = document.getElementById(`${type}-recurrence-date`).value ||
+      (existing && (existing.startDate || existing.date)) ||
+      localDateString(new Date());
+    const endType = document.getElementById(`${type}-end-type`)?.value || 'never';
+    const end = { type: endType };
+    if (endType === 'until') end.until = document.getElementById(`${type}-end-until`).value || startDate;
+    if (endType === 'count') end.count = Math.max(1, parseInt(document.getElementById(`${type}-end-count`).value, 10) || 1);
+    const interval = freq === 'none' || picked === 'schoolDays'
+      ? 1
+      : Math.max(1, parseInt(document.getElementById(`${type}-interval`).value, 10) || 1);
+    return {
+      freq,
+      interval,
+      byDay: freq === 'weekly' ? byDay : [],
+      monthDay: existing && existing.recurrence && existing.recurrence.monthDay ? existing.recurrence.monthDay : undefined,
+      nth: existing && existing.recurrence && existing.recurrence.nth ? existing.recurrence.nth : undefined,
+      end,
+      exceptions: (existing && existing.recurrence && existing.recurrence.exceptions) || [],
+      overrides: (existing && existing.recurrence && existing.recurrence.overrides) || {},
+      startDate
+    };
+  }
+
+  function loadRecurrence(type, item) {
+    const rule = window.recurrence && item
+      ? window.recurrence.normalizeRecurrence(item)
+      : { freq: item && item.recurrence === 'once' ? 'none' : 'weekly', interval: 1, byDay: [], end: { type: 'never' } };
+    const isSchoolDays = rule.freq === 'weekly' && Array.isArray(rule.byDay) && rule.byDay.length === 7;
+    let value = isSchoolDays ? 'schoolDays' : rule.freq;
+    if (!['none', 'daily', 'weekly', 'monthly', 'yearly', 'schoolDays'].includes(value)) value = 'weekly';
+    if (item && item.day) document.getElementById(`${type}-day`).value = item.day;
+    document.getElementById(`${type}-recurrence`).value = value;
+    document.getElementById(`${type}-interval`).value = rule.interval || 1;
+    setRepeatDays(type, (rule.byDay && rule.byDay.length) ? rule.byDay : (item && item.day ? [item.day] : []));
+    const end = rule.end || { type: 'never' };
+    document.getElementById(`${type}-end-type`).value = end.type || 'never';
+    document.getElementById(`${type}-end-until`).value = end.until || '';
+    document.getElementById(`${type}-end-count`).value = end.count || 10;
+    document.getElementById(`${type}-recurrence-date`).value =
+      rule.startDate || (item && item.date) || localDateString(new Date());
   }
 
   function _closeModal(id) {
@@ -779,19 +906,15 @@
 
   function _saveLesson() {
     const subject    = document.getElementById('lesson-subject').value;
-    const day        = document.getElementById('lesson-day').value;
     const start      = document.getElementById('lesson-start').value;
     const end        = document.getElementById('lesson-end').value;
     const location   = document.getElementById('lesson-location').value.trim();
     const id         = document.getElementById('lesson-id').value;
-    const recurrence = document.getElementById('lesson-recurrence').value;
-    const recurrenceDate = document.getElementById('lesson-recurrence-date').value;
-    const eventDay = recurrence === 'weekly' ? day : dateDayKey(recurrenceDate);
+    const data       = getData();
+    const existing   = id ? [...(data.lessons || []), ...(data.privateLessons || [])].find(l => l.id === id) : null;
+    const rule       = buildRecurrence('lesson', existing);
+    const eventDay   = rule.byDay[0] || dateDayKey(rule.startDate);
 
-    if (recurrence !== 'weekly' && !recurrenceDate) {
-      if (window.components) window.components.showToast(t('recurrenceDateRequired'), 'warning');
-      return;
-    }
     if (!start || !end) {
       alert(t('schedule.enterStartEnd') || t('timeRequired') || 'Please enter start and end times.');
       return;
@@ -800,10 +923,14 @@
       alert(t('schedule.endTimeAfterStart') || t('invalidTime') || 'End time must be after start time.');
       return;
     }
+    if (rule.freq === 'weekly' && rule.byDay.length === 0) {
+      if (window.components) window.components.showToast(t('recurrenceDateRequired'), 'warning');
+      return;
+    }
 
     // Check conflict
     const conflict = window.scheduler && window.scheduler.checkConflict
-      ? window.scheduler.checkConflict(recurrence === 'weekly' ? { day: eventDay, start, end } : { day: recurrenceDate, start, end }, id || null)
+      ? window.scheduler.checkConflict({ day: eventDay, start, end }, id || null)
       : null;
     if (conflict && conflict.conflict) {
       document.getElementById('lesson-conflict-msg').textContent = conflict.message || t('timeConflict') || 'Time conflict detected.';
@@ -811,22 +938,35 @@
       return;
     }
 
-    const data = getData();
     if (!data.lessons) data.lessons = [];
     const duplicateLesson = [...data.lessons, ...(data.privateLessons || [])].some(lesson => lesson.id !== id &&
       lesson.day === eventDay && lesson.start === start && lesson.end === end &&
-      (lesson.recurrence || 'weekly') === recurrence &&
-      (recurrence === 'weekly' || (recurrence === 'once' ? lesson.date === recurrenceDate : lesson.startDate === recurrenceDate)) &&
+      JSON.stringify(window.recurrence ? window.recurrence.normalizeRecurrence(lesson) : lesson.recurrence) === JSON.stringify(rule) &&
       (lesson.subject || lesson.subjectId || lesson.name || '') === subject);
     if (duplicateLesson) {
       if (window.components) window.components.showToast(t('schedule.lessonExists'), 'warning');
       return;
     }
+
+    const record = {
+      subject,
+      day: eventDay,
+      start,
+      end,
+      location,
+      recurrence: rule,
+      startDate: rule.startDate,
+      date: rule.freq === 'none' ? rule.startDate : undefined
+    };
     if (id) {
       const idx = data.lessons.findIndex(l => l.id === id);
-      if (idx !== -1) data.lessons[idx] = { ...data.lessons[idx], subject, day: eventDay, start, end, location, recurrence, startDate: recurrence === 'biweekly' ? recurrenceDate : undefined, date: recurrence === 'once' ? recurrenceDate : undefined };
+      if (idx !== -1) data.lessons[idx] = { ...data.lessons[idx], ...record };
+      else {
+        const legacyIdx = (data.privateLessons || []).findIndex(l => l.id === id);
+        if (legacyIdx !== -1) data.privateLessons[legacyIdx] = { ...data.privateLessons[legacyIdx], ...record };
+      }
     } else {
-      data.lessons.push({ id: `lesson_${Date.now()}`, subject, day: eventDay, start, end, location, recurrence, startDate: recurrence === 'biweekly' ? recurrenceDate : undefined, date: recurrence === 'once' ? recurrenceDate : undefined });
+      data.lessons.push({ id: `lesson_${Date.now()}`, ...record });
     }
     window.storage && window.storage.saveAll(data);
     _closeModal('lesson-modal');
@@ -855,10 +995,7 @@
         document.getElementById('hobby-day').value   = hobby.day;
         window.components.setTimePicker('hobby-start', hobby.start);
         window.components.setTimePicker('hobby-end', hobby.end);
-        document.getElementById('hobby-recurrence').value = hobby.recurrence || 'weekly';
-        document.getElementById('hobby-recurrence-date').value = hobby.recurrence === 'once'
-          ? hobby.date || ''
-          : hobby.recurrence === 'biweekly' ? hobby.startDate || '' : '';
+        loadRecurrence('hobby', hobby);
         document.getElementById('hobby-modal-title').textContent = t('editHobby') || 'Edit Hobby';
       }
     } else {
@@ -866,8 +1003,7 @@
       document.getElementById('hobby-name').value  = '';
       window.components.setTimePicker('hobby-start', '18:00');
       window.components.setTimePicker('hobby-end', '19:00');
-      document.getElementById('hobby-recurrence').value = 'weekly';
-      document.getElementById('hobby-recurrence-date').value = '';
+      loadRecurrence('hobby', { day: DAY_KEYS[0], recurrence: { freq: 'weekly', interval: 1, byDay: [DAY_KEYS[0]], end: { type: 'never' }, startDate: localDateString(new Date()) } });
       document.getElementById('hobby-modal-title').textContent = t('addHobby') || 'Add Hobby';
     }
     _updateRecurrenceFields('hobby');
@@ -878,18 +1014,14 @@
 
   function _saveHobby() {
     const name  = document.getElementById('hobby-name').value.trim();
-    const day   = document.getElementById('hobby-day').value;
     const start = document.getElementById('hobby-start').value;
     const end   = document.getElementById('hobby-end').value;
     const id    = document.getElementById('hobby-id').value;
-    const recurrence = document.getElementById('hobby-recurrence').value;
-    const recurrenceDate = document.getElementById('hobby-recurrence-date').value;
-    const eventDay = recurrence === 'weekly' ? day : dateDayKey(recurrenceDate);
+    const data  = getData();
+    const existing = id ? (data.hobbies || []).find(h => h.id === id) : null;
+    const rule  = buildRecurrence('hobby', existing);
+    const eventDay = rule.byDay[0] || dateDayKey(rule.startDate);
 
-    if (recurrence !== 'weekly' && !recurrenceDate) {
-      if (window.components) window.components.showToast(t('recurrenceDateRequired'), 'warning');
-      return;
-    }
     if (!name) { alert(t('schedule.hobbyNameRequired') || t('hobbyNameRequired') || 'Hobby name is required.'); return; }
     if (!start || !end) { alert(t('schedule.enterStartEnd') || t('timeRequired') || 'Please enter start and end times.'); return; }
     if (!Number.isFinite(timeToMinutes(start)) || !Number.isFinite(timeToMinutes(end)) || timeToMinutes(start) >= timeToMinutes(end)) {
@@ -898,7 +1030,7 @@
     }
 
     const conflict = window.scheduler && window.scheduler.checkConflict
-      ? window.scheduler.checkConflict(recurrence === 'weekly' ? { day: eventDay, start, end } : { day: recurrenceDate, start, end }, id || null)
+      ? window.scheduler.checkConflict({ day: eventDay, start, end }, id || null)
       : null;
     if (conflict && conflict.conflict) {
       document.getElementById('hobby-conflict-msg').textContent = conflict.message || t('timeConflict') || 'Time conflict detected.';
@@ -906,21 +1038,29 @@
       return;
     }
 
-    const data = getData();
     if (!data.hobbies) data.hobbies = [];
     const duplicateHobby = data.hobbies.some(hobby => hobby.id !== id && hobby.day === eventDay &&
-      hobby.start === start && hobby.end === end && (hobby.recurrence || 'weekly') === recurrence &&
-      (recurrence === 'weekly' || (recurrence === 'once' ? hobby.date === recurrenceDate : hobby.startDate === recurrenceDate)) &&
+      hobby.start === start && hobby.end === end &&
       String(hobby.name || '').trim().toLocaleLowerCase() === name.toLocaleLowerCase());
     if (duplicateHobby) {
       if (window.components) window.components.showToast(t('schedule.hobbyExists'), 'warning');
       return;
     }
+
+    const record = {
+      name,
+      day: eventDay,
+      start,
+      end,
+      recurrence: rule,
+      startDate: rule.startDate,
+      date: rule.freq === 'none' ? rule.startDate : undefined
+    };
     if (id) {
       const idx = data.hobbies.findIndex(h => h.id === id);
-      if (idx !== -1) data.hobbies[idx] = { ...data.hobbies[idx], name, day: eventDay, start, end, recurrence, startDate: recurrence === 'biweekly' ? recurrenceDate : undefined, date: recurrence === 'once' ? recurrenceDate : undefined };
+      if (idx !== -1) data.hobbies[idx] = { ...data.hobbies[idx], ...record };
     } else {
-      data.hobbies.push({ id: `hobby_${Date.now()}`, name, day: eventDay, start, end, recurrence, startDate: recurrence === 'biweekly' ? recurrenceDate : undefined, date: recurrence === 'once' ? recurrenceDate : undefined });
+      data.hobbies.push({ id: `hobby_${Date.now()}`, ...record });
     }
     window.storage && window.storage.saveAll(data);
     _closeModal('hobby-modal');
@@ -934,6 +1074,77 @@
     data.hobbies = (data.hobbies || []).filter(h => h.id !== id);
     window.storage && window.storage.saveAll(data);
     render();
+  }
+
+  function addDaysStr(dateStr, days) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dt = new Date(y, m - 1, d + days);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  }
+
+  function askScope(message, cb) {
+    const overlay = document.createElement('div');
+    overlay.className = 'fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4';
+    overlay.innerHTML = `
+      <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <p class="mb-4 text-sm">${message}</p>
+        <div class="space-y-2">
+          <button data-scope="one" class="w-full border rounded-xl py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800">${t('repeat.thisOnly')}</button>
+          <button data-scope="following" class="w-full border rounded-xl py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800">${t('repeat.thisAndFollowing')}</button>
+          <button data-scope="all" class="w-full btn-primary py-2 text-sm">${t('repeat.all')}</button>
+          <button data-scope="cancel" class="w-full py-2 text-sm text-gray-500">${t('cancel') || 'Cancel'}</button>
+        </div>
+      </div>`;
+    overlay.addEventListener('click', ev => {
+      const scope = ev.target.closest('[data-scope]')?.dataset.scope;
+      if (!scope) return;
+      overlay.remove();
+      if (scope !== 'cancel') cb(scope);
+    });
+    document.body.appendChild(overlay);
+  }
+
+  function findSeries(type, id, data) {
+    if (type === 'lesson') return [...(data.lessons || []), ...(data.privateLessons || [])].find(l => l.id === id);
+    return (data.hobbies || []).find(h => h.id === id);
+  }
+
+  function removeSeries(type, id, data) {
+    if (type === 'lesson') {
+      data.lessons = (data.lessons || []).filter(l => l.id !== id);
+      data.privateLessons = (data.privateLessons || []).filter(l => l.id !== id);
+    } else {
+      data.hobbies = (data.hobbies || []).filter(h => h.id !== id);
+    }
+  }
+
+  function _deleteOccurrence(type, id, date) {
+    const data = getData();
+    const item = findSeries(type, id, data);
+    if (!item) return;
+    askScope(t('repeat.deleteScope') || 'Delete recurring event', scope => {
+      const rule = window.recurrence.normalizeRecurrence(item);
+      if (scope === 'all') {
+        removeSeries(type, id, data);
+      } else {
+        rule.exceptions = [...(rule.exceptions || [])];
+        if (scope === 'one') {
+          if (date && !rule.exceptions.includes(date)) rule.exceptions.push(date);
+        } else if (scope === 'following') {
+          if (date) rule.end = { type: 'until', until: addDaysStr(date, -1) };
+        }
+        item.recurrence = rule;
+      }
+      window.storage && window.storage.saveAll(data);
+      _closeModal('event-detail-modal');
+      render();
+    });
+  }
+
+  function _editSeries(type, id) {
+    _closeModal('event-detail-modal');
+    if (type === 'lesson') _openLessonModal(id);
+    else _openHobbyModal(id);
   }
 
   function _onCardClick(el) {
@@ -951,12 +1162,22 @@
     if (!modal || !content) return;
 
     if (item) {
+      const occurrenceDate = el.dataset.date || '';
+      const rule = window.recurrence ? window.recurrence.normalizeRecurrence(item) : { freq: 'none' };
+      const actions = (type === 'lesson' || type === 'hobby') && rule.freq !== 'none'
+        ? `<div class="flex gap-2 mt-4">
+             <button class="flex-1 btn-primary text-sm" onclick="scheduleUI._editSeries('${type}','${item.id}')">${t('edit') || 'Edit'}</button>
+             <button class="flex-1 border border-red-300 text-red-500 rounded-xl py-2 text-sm"
+                     onclick="scheduleUI._deleteOccurrence('${type}','${item.id}','${occurrenceDate}')">${t('delete') || 'Delete'}</button>
+           </div>`
+        : '';
       content.innerHTML = `
         <h4 class="font-bold text-lg mb-3">${item.label || item.title || item.name || ''}</h4>
         <p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('type') || 'Type'}:</strong> ${type}</p>
           ${item.start ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('time') || 'Time'}:</strong> ${window.components.formatTimeRange(item.start, item.end)}</p>` : ''}
         ${item.location ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('location') || 'Location'}:</strong> ${item.location}</p>` : ''}
-        ${item.notes ? `<p class="text-sm text-gray-600 dark:text-gray-400 mt-2">${item.notes}</p>` : ''}`;
+        ${item.notes ? `<p class="text-sm text-gray-600 dark:text-gray-400 mt-2">${item.notes}</p>` : ''}
+        ${actions}`;
     } else {
       content.innerHTML = `<p class="text-sm text-gray-600">${el.querySelector('.font-semibold')?.textContent || ''}</p>`;
     }
@@ -975,6 +1196,7 @@
     _setSchoolTime,
     _openLessonModal,
     _updateRecurrenceFields,
+    _updateRepeatEnd,
     _setRecurrenceDate,
     _closeModal,
     _saveLesson,
@@ -985,5 +1207,7 @@
     _editHobby,
     _deleteHobby,
     _onCardClick,
+    _deleteOccurrence,
+    _editSeries,
   };
 })();

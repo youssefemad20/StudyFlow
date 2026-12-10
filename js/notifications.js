@@ -181,7 +181,14 @@
     });
 
     /* 4. Tasks with times, due today */
-    (data.tasks || []).filter(task => task.date === iso && task.time && !task.done).forEach(task => {
+    (data.tasks || []).filter(task => {
+      if (!task.time) return false;
+      const rule = window.recurrence ? window.recurrence.normalizeRecurrence(task) : null;
+      if (rule && rule.freq !== 'none') {
+        return window.recurrence.occursOn(task, iso) && !(task.completedDates || {})[iso];
+      }
+      return task.date === iso && !task.done;
+    }).forEach(task => {
       const delay = msUntil15MinBefore(task.time);
       if (delay >= 0) {
         scheduleNotification(

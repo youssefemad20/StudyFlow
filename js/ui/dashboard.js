@@ -166,8 +166,14 @@
     const streak   = getStreak(data);
     const iso      = todayISO();
 
-    // Today's tasks (due today, not done)
-    const tasks = (data.tasks || []).filter(task => task.date === iso && !task.done);
+    // Today's tasks (due today, not done) — includes recurring occurrences
+    const tasks = (data.tasks || []).filter(task => {
+      const rule = window.recurrence ? window.recurrence.normalizeRecurrence(task) : null;
+      if (rule && rule.freq !== 'none') {
+        return window.recurrence.occursOn(task, iso) && !(task.completedDates || {})[iso];
+      }
+      return task.date === iso && !task.done;
+    });
     // Upcoming exams (sorted by date, not past)
     const exams = (data.exams || [])
       .filter(e => daysUntil(e.date) >= 0)
@@ -321,7 +327,12 @@
         const all = window.storage.getAll();
         const task = (all.tasks || []).find(tk => tk.id === id);
         if (task) {
-          task.done = cb.checked;
+          const rule = window.recurrence ? window.recurrence.normalizeRecurrence(task) : null;
+          if (rule && rule.freq !== 'none') {
+            task.completedDates = { ...(task.completedDates || {}), [iso]: cb.checked };
+          } else {
+            task.done = cb.checked;
+          }
           window.storage.saveAll(all);
           if (cb.checked) {
             const li = cb.closest('li');

@@ -64,15 +64,57 @@
             style="background:color-mix(in srgb, ${s.color} 14%, transparent);color:${s.color}">${name}</span>`;
   }
 
+  function taskRule(task) {
+    return window.recurrence
+      ? window.recurrence.normalizeRecurrence(task)
+      : { freq: task.recurrence === 'none' ? 'none' : 'none' };
+  }
+
+  function isRecurringTask(task) {
+    return taskRule(task).freq !== 'none';
+  }
+
+  function addDays(dateStr, days) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dt = new Date(y, m - 1, d + days);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  }
+
+  function occurrenceInRange(task, from, to) {
+    if (!isRecurringTask(task)) return task.date;
+    const rule = taskRule(task);
+    let cursor = rule.startDate || task.date || from;
+    if (cursor < from) cursor = from;
+    for (let i = 0; i < 1000 && cursor <= to; i++) {
+      if (window.recurrence.occursOn(task, cursor)) return cursor;
+      cursor = addDays(cursor, 1);
+    }
+    return null;
+  }
+
+  function isTaskDone(task, date) {
+    if (isRecurringTask(task)) {
+      const map = task.completedDates || {};
+      return Boolean(map[date]);
+    }
+    return Boolean(task.done);
+  }
+
   /* ─── Filter tasks ───────────────────────────────────── */
   function applyFilter(tasks) {
+    const today = todayStr();
+    const weekEnd = weekEndStr();
     return tasks.filter(task => {
       const taskSubj = task.subjectId || task.subject;
-      if (filter.day === 'today' && task.date !== todayStr()) return false;
-      if (filter.day === 'week'  && task.date > weekEndStr()) return false;
+      let occDate;
+      if (filter.day === 'today') occDate = occurrenceInRange(task, today, today);
+      else if (filter.day === 'week') occDate = occurrenceInRange(task, today, weekEnd);
+      else occDate = isRecurringTask(task) ? (taskRule(task).startDate || task.date) : task.date;
+      if (!occDate) return false;
+      task.__occDate = occDate;
       if (filter.subject && taskSubj !== filter.subject)      return false;
-      if (filter.status === 'pending' && task.done)           return false;
-      if (filter.status === 'done'    && !task.done)          return false;
+      if (filter.status === 'pending' && isTaskDone(task, occDate)) return false;
+      if (filter.status === 'done'    && !isTaskDone(task, occDate)) return false;
       if (filter.priority && task.priority !== filter.priority) return false;
       return true;
     });
@@ -81,13 +123,13 @@
   /* ─── Group tasks ────────────────────────────────────── */
   function groupTasks(tasks) {
     const sorted = [...tasks].sort((a, b) => {
-      const dateCmp = (a.date || '').localeCompare(b.date || '');
+      const dateCmp = (a.__occDate || a.date || '').localeCompare(b.__occDate || b.date || '');
       if (dateCmp !== 0) return dateCmp;
       return (a.time || '').localeCompare(b.time || '');
     });
     const groups = {};
     sorted.forEach(task => {
-      const label = groupLabel(task.date || '');
+      const label = groupLabel(task.__occDate || task.date || '');
       if (!groups[label]) groups[label] = [];
       groups[label].push(task);
     });
@@ -147,10 +189,12 @@
 
   /* ─── Render single task row ─────────────────────────── */
   function renderTaskRow(task, subjects) {
-    const done      = task.done;
+    const occDate   = task.__occDate || task.date;
+    const done      = isTaskDone(task, occDate);
     const badge     = priorityBadge(task.priority || 'low');
     const pill      = subjectPill(task.subjectId || task.subject, subjects);
     const timeLabel = task.time ? `<span class="text-xs text-gray-400 dark:text-gray-500">🕐 ${window.components.formatTime(task.time)}</span>` : '';
+    const repeatLabel = isRecurringTask(task) ? `<span class="text-xs text-gray-400 dark:text-gray-500" title="${t('recurrence')}">🔁 ${t('repeat.' + taskRule(task).freq)}</span>` : '';
 
     return `
       <div class="task-row flex items-center gap-3 p-3 rounded-xl border border-transparent
@@ -159,7 +203,7 @@
            id="task-${task.id}">
         <input type="checkbox" ${done ? 'checked' : ''}
                class="w-5 h-5 rounded accent-indigo-600 cursor-pointer flex-shrink-0"
-               onchange="tasksUI._toggleDone('${task.id}', this.checked)">
+               onchange="tasksUI._toggleDone('${task.id}', this.checked, '${occDate}')">
         <div class="flex-1 min-w-0 cursor-pointer" onclick="tasksUI._openEditModal('${task.id}')">
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-medium text-sm ${done ? 'line-through text-gray-400' : 'text-gray-900 dark:text-gray-100'}">
@@ -168,6 +212,7 @@
             ${badge}
             ${pill}
             ${timeLabel}
+            ${repeatLabel}
           </div>
           ${task.notes ? `<div class="text-xs text-gray-400 dark:text-gray-500 truncate mt-0.5">${task.notes}</div>` : ''}
         </div>
@@ -259,6 +304,13 @@
                 <label class="block text-sm font-medium mb-1">${t('time') || 'Time'}</label>
                 ${window.components.timePicker('task-modal-time', '', { optional: true, label: t('time') || 'Time' })}
               </div>
+            </div>
+            <!-- Repeat -->
+            <div>
+              <label class="block text-sm font-medium mb-1">${t('recurrence')}</label>
+              <select id="task-modal-recurrence" class="w-full border rounded-xl px-3 py-2.5 dark:bg-gray-800 dark:border-gray-600">
+                ${['none', 'daily', 'weekly', 'monthly'].map(v => `<option value="${v}">${t('repeat.' + v)}</option>`).join('')}
+              </select>
             </div>
             <!-- Priority -->
             <div>
@@ -396,6 +448,7 @@
     document.getElementById('task-modal-date').value         = todayStr();
     window.components.setTimePicker('task-modal-time', '');
     document.getElementById('task-modal-notes').value        = '';
+    document.getElementById('task-modal-recurrence').value   = 'none';
     document.getElementById('task-modal-delete-btn').classList.add('hidden');
     document.getElementById('task-modal-error')?.classList.add('hidden');
     document.getElementById('task-modal-title-input').classList.remove('border-red-500');
@@ -420,6 +473,8 @@
     document.getElementById('task-modal-date').value                 = task.date || '';
     window.components.setTimePicker('task-modal-time', task.time || '');
     document.getElementById('task-modal-notes').value                = task.notes || '';
+    const taskRule = window.recurrence ? window.recurrence.normalizeRecurrence(task) : null;
+    document.getElementById('task-modal-recurrence').value           = taskRule && ['none','daily','weekly','monthly'].includes(taskRule.freq) ? taskRule.freq : 'none';
     document.getElementById('task-modal-delete-btn').classList.remove('hidden');
     document.getElementById('task-modal-error')?.classList.add('hidden');
     document.getElementById('task-modal-title-input').classList.remove('border-red-500');
@@ -444,6 +499,19 @@
     const time    = document.getElementById('task-modal-time').value;
     const notes   = document.getElementById('task-modal-notes').value.trim();
     const priority = selectedPriority;
+    const repeat  = document.getElementById('task-modal-recurrence').value;
+    const data    = getData();
+    const existing = editingTaskId ? (data.tasks || []).find(t => t.id === editingTaskId) : null;
+    const oldRule = existing && window.recurrence ? window.recurrence.normalizeRecurrence(existing) : null;
+    const recurrence = {
+      freq: repeat,
+      interval: 1,
+      byDay: [],
+      end: { type: 'never' },
+      exceptions: (oldRule && oldRule.exceptions) || [],
+      overrides: (oldRule && oldRule.overrides) || {},
+      startDate: date
+    };
 
     if (!title) {
       const input = document.getElementById('task-modal-title-input');
@@ -459,7 +527,6 @@
     document.getElementById('task-modal-title-input').classList.remove('border-red-500');
     document.getElementById('task-modal-error')?.classList.add('hidden');
 
-    const data = getData();
     if (!data.tasks) data.tasks = [];
 
     const duplicate = data.tasks.some(task => task.id !== editingTaskId &&
@@ -474,10 +541,10 @@
     if (editingTaskId) {
       const idx = data.tasks.findIndex(t => t.id === editingTaskId);
       if (idx !== -1) {
-        data.tasks[idx] = { ...data.tasks[idx], title, subject, subjectId: subject, date, time, notes, priority };
+        data.tasks[idx] = { ...data.tasks[idx], title, subject, subjectId: subject, date, time, notes, priority, recurrence };
       }
     } else {
-      data.tasks.push({ id: uid(), title, subject, subjectId: subject, date, time, notes, priority, done: false, createdAt: new Date().toISOString() });
+      data.tasks.push({ id: uid(), title, subject, subjectId: subject, date, time, notes, priority, recurrence, completedDates: {}, done: false, createdAt: new Date().toISOString() });
     }
 
     saveData(data);
@@ -497,13 +564,18 @@
   }
 
   /* ─── Toggle done ────────────────────────────────────── */
-  function _toggleDone(id, done) {
+  function _toggleDone(id, done, date) {
     const data = getData();
     const task = (data.tasks || []).find(t => t.id === id);
     if (!task) return;
-    task.done = done;
-    task.completedAt = done ? todayStr() : null;
-    if (done) data.activityDates = [...new Set([...(data.activityDates || []), todayStr()])];
+    const day = date || todayStr();
+    if (isRecurringTask(task)) {
+      task.completedDates = { ...(task.completedDates || {}), [day]: done };
+    } else {
+      task.done = done;
+      task.completedAt = done ? day : null;
+    }
+    if (done) data.activityDates = [...new Set([...(data.activityDates || []), day])];
     saveData(data);
     if (window.state && window.state.updateStreak) window.state.updateStreak();
 
@@ -526,11 +598,20 @@
   /* ─── Bulk actions ───────────────────────────────────── */
   function _markAllTodayDone() {
     const data = getData();
-    (data.tasks || []).filter(t => t.date === todayStr() && !t.done).forEach(t => {
-      t.done = true;
-      t.completedAt = todayStr();
+    const today = todayStr();
+    (data.tasks || []).filter(t => isRecurringTask(t)
+      ? (window.recurrence.occursOn(t, today) && !isTaskDone(t, today))
+      : (t.date === today && !t.done)).forEach(t => {
+      if (isRecurringTask(t)) {
+        t.completedDates = { ...(t.completedDates || {}), [today]: true };
+      } else {
+        t.done = true;
+        t.completedAt = today;
+      }
     });
-    if (data.tasks.some(t => t.date === todayStr() && t.done)) {
+    if (data.tasks.some(t => isRecurringTask(t)
+      ? Boolean((t.completedDates || {})[today])
+      : (t.date === today && t.done))) {
       data.activityDates = [...new Set([...(data.activityDates || []), todayStr()])];
     }
     saveData(data);
