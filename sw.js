@@ -1,5 +1,5 @@
 // StudyFlow Service Worker
-const CACHE_NAME = 'studyflow-v23';
+const CACHE_NAME = 'studyflow-v24';
 
 const LOCAL_ASSETS = [
   './',
@@ -9,6 +9,7 @@ const LOCAL_ASSETS = [
   './icons/studyflow-logo-full.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './css/app.css',
   './js/i18n.js',
   './js/recurrence.js',
   './js/storage.js',
@@ -31,7 +32,6 @@ const LOCAL_ASSETS = [
 ];
 
 const CDN_ASSETS = [
-  'https://cdn.tailwindcss.com',
   'https://cdn.jsdelivr.net/npm/chart.js',
 ];
 

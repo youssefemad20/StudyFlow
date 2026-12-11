@@ -283,7 +283,7 @@ function serveStaticFile(req, res) {
 
   // Positive allowlist: only known public assets are ever served.
   const ALLOWED_FILES = new Set(['index.html', 'manifest.json', 'sw.js']);
-  const ALLOWED_DIRS = ['js/', 'icons/'];
+  const ALLOWED_DIRS = ['js/', 'icons/', 'css/'];
   const isAllowedPath =
     ALLOWED_FILES.has(rel) || ALLOWED_DIRS.some(dir => rel.startsWith(dir));
 
@@ -310,7 +310,7 @@ const server = http.createServer((req, res) => {
   // Security headers on all responses
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com;");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com;");
 
   const urlObj = new URL(req.url, 'http://localhost');
   if (urlObj.pathname === '/api/generate') {
