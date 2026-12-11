@@ -75,15 +75,18 @@ StudyFlow is designed specifically for students aged 12–18. It runs entirely i
 
 ```
 StudyFlow/
-├── index.html              # Main HTML5 shell, Tailwind CSS, Chart.js, styles
+├── index.html              # Main HTML5 shell, compiled Tailwind CSS link, Chart.js, styles
+├── css/app.css             # Compiled Tailwind utilities (build: npm run build:css)
+├── src/tailwind.css        # Tailwind entry (@tailwind directives)
+├── tailwind.config.js      # Warm-palette Tailwind theme (content: index.html + js/**)
 ├── manifest.json           # PWA Manifest (standalone display, theme, icons)
 ├── sw.js                   # Service Worker (network-first caching with offline fallback)
 ├── README.md               # Documentation & setup guide
 ├── CHANGELOG.md            # Release history
 ├── ISSUES.md               # Fixed issues & known limitations
 ├── PROJECT_BRIEF.md        # Stage-1 audit brief
-├── server.js               # Static dev server + Gemini proxy (/api/generate)
-├── package.json            # Test scripts & Playwright dev dependency
+├── server.js               # Static dev server (allowlisted) + Gemini proxy (/api/generate)
+├── package.json            # Scripts: serve, build:css, test
 ├── playwright.config.js    # Playwright config (full Chromium channel)
 ├── tests/                  # Playwright smoke & regression specs
 ├── icons/                  # PWA application icons
@@ -115,11 +118,15 @@ StudyFlow/
 
 ## 🚀 Running Locally
 
-No build step is needed. StudyFlow is pure vanilla web technology.
+StudyFlow is vanilla HTML/CSS/JS. Runtime needs **no build step** (compiled CSS is committed at `css/app.css`); rebuild it only after adding/changing utility classes in `index.html` or `js/`:
+
+```bash
+npm run build:css   # tailwindcss -i ./src/tailwind.css -o ./css/app.css --minify
+```
 
 ### Recommended: bundled Node server
 ```bash
-node server.js
+npm run serve       # = node server.js
 ```
 Then visit **`http://localhost:3000`**. This also serves the optional `/api/generate` Gemini proxy.
 
@@ -130,7 +137,25 @@ python -m http.server 8080
 npx serve .
 ```
 
-> Voice/AI features need the Node server and a `.env` with `GEMINI_API_KEY`.
+> Voice/AI features need the Node server and a `.env` with `GEMINI_API_KEY` (never commit `.env`; the server only proxies `POST /api/generate`).
+
+---
+
+## 🗄️ Data Model
+
+- Single versioned key **`studyflow_v1`** in `localStorage` (`js/storage.js`), `schemaVersion: 2`. Pre-migration payloads are backed up under `studyflow_v1_backup_pre_recurrence`.
+- Collections: `profile` (name, onboardingDone, curriculum selection), `subjects`, `schedule`, `lessons` / `privateLessons`, `hobbies`, `tasks` (with per-date `completedDates` for recurring), `exams`, `studySessions`, `pomodoroLog`, `schoolEvents`, `activityDates`, `streaks`, `settings` (theme, pomodoro durations, notifications).
+- Legacy recurrence strings migrate automatically (`once` -> `none`, `biweekly` -> `weekly` interval 2); the migration is idempotent. Stored times stay 24-hour `HH:mm`; display uses Arabic 12-hour format with Latin digits.
+- Corrupt/missing data falls back to safe defaults instead of crashing.
+
+---
+
+## 🔒 Security Notes
+
+- **CSP (server header):** `default-src 'self'`; scripts only from `'self'`, inline handlers, and jsDelivr (Chart.js); styles `'self'` + Google Fonts; `unsafe-eval` is **not** allowed. Tailwind is compiled locally (`css/app.css`) -- no CDN script.
+- **Static server:** positive allowlist (`index.html`, `manifest.json`, `sw.js`, `js/`, `icons/`, `css/`); everything else (including `.env`) returns 403/404.
+- **AI proxy:** 1 MB body cap (413), 25 s upstream timeout, generic error messages (no upstream text leaks), 40 req/min rate limit; `/api/` is never cached by the service worker.
+- **XSS:** all user/AI content is escaped before rendering; AI payloads are size-bounded.
 
 ---
 
@@ -139,10 +164,17 @@ npx serve .
 ```bash
 npm install
 npx playwright install chromium   # once
+npm run build:css                 # ensure css/app.css is current
 npm test
 ```
 
-Tests run headless against `http://localhost:3000` (the config starts `node server.js` if needed) with `ar-EG` locale and `Africa/Cairo` timezone. The config uses the full `chromium` channel and blocks service workers so runs are never served from a stale cache.
+Windows (custom browser cache):
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH="C:\Users\<you>\AppData\Local\ms-playwright"
+npx playwright test --reporter=list
+```
+
+115 tests cover: security audit (CSP/XSS/proxy), time-scan (no raw 24h rendering), date/time rules (B3), timestamp pomodoro (B4), persistence/export/import (B5), PWA/offline (B6), AI assistant (mocked API), scheduler planner, curriculum paths (all stage/grade/system/track/elective combinations), accessible confirm dialogs, axe accessibility + responsive + perf (B10, incl. axe-core), and fresh/returning-user final pass. Tests run headless against `http://localhost:3000` (config starts `node server.js` if needed) with `ar-EG` locale, `Africa/Cairo` timezone, workers=1, and service workers blocked.
 
 ---
 

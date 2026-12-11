@@ -84,3 +84,5 @@ Status of the Stage-2 bug list from `PROJECT_BRIEF.md` and accepted limitations.
 - Decisions (Step 7): keep Chart.js on jsDelivr CDN (cached by SW) -- bundling it was out of scope; rebuild CSS manually via `npm run build:css` (documented in README).
 
 - Step 8 (final pass): full suite **111 passed, 1 failed** -- the failure was `b1b2-audit` asserting the old Tailwind CDN origin in CSP; updated to assert the tightened policy (no `cdn.tailwindcss.com`, no `'unsafe-eval'`). Added `final-pass.spec.js` (fresh-user onboarding -> reload lands on dashboard with seeded subjects; returning-user deep link `#exams` survives reload; settings theme + name persist across reload): **3/3**. Suite total now **115 tests**.
+
+- Step 9 (docs): README rewritten with build/run/test commands, data-model, and security sections; CHANGELOG v24 final-run entry added.

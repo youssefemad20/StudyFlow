@@ -3,6 +3,29 @@
 All notable changes to StudyFlow are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions match the service-worker cache name.
 
+## [v24] — Final run: B7–B10 (ESLint → AI → scheduler → curriculum → a11y → compiled Tailwind)
+
+### Added
+- Accessible `showConfirm` dialog replacing every native `confirm()`/`alert()` (8 confirm + 5 alert calls); Promise-based, focus-trapped, Escape cancels, danger styling for destructive actions.
+- `tests/confirm-modal.spec.js`, `tests/ai-assistant.spec.js` (mocked API: success, slow, 500/429/empty/offline errors, retry, XSS, huge/long inputs), `tests/scheduler-b8.spec.js`, `tests/curriculum-paths.spec.js`, `tests/b10-ux-a11y-perf.spec.js` (axe, responsive, tap targets, 500-task/200-exam render), `tests/final-pass.spec.js` (fresh + returning users).
+- `npm run build:css` script; compiled `css/app.css` (57 KB) via `tailwind.config.js` + `src/tailwind.css`.
+
+### Fixed
+- **Deep-link init order:** fresh-load hashes were clobbered to `#dashboard` because settings applied before the initial page was captured; `init()` now captures the deep link first.
+- **AI assistant:** 30 s client timeout (AbortController); friendly localized errors for rate-limit/invalid/offline/server failures -- raw upstream text is never shown.
+- **Accessibility (axe-clean, 0 violations):** label associations on all form controls (settings curriculum selects, pomodoro steppers, notification toggle, task/schedule/exam/onboarding forms, task checkboxes); muted-text token darkened (`gray-400` → brown-500); subject/event/exam pills darkened with `color-mix` so white text passes; orange priority/countdown/stats-tip text darkened; streak card uses orange-700; `overflow-x: clip` removes the 360 px drawer overflow.
+- **Scheduler/curriculum audits:** no bugs found -- planner invariants hold under stress (8/8), and all 64 stage×grade×system×track×term×elective combinations resolve non-empty, unique subjects.
+
+### Changed
+- Tailwind is now a **compiled build** (CDN script removed); CSP tightened (no `cdn.tailwindcss.com`, no `'unsafe-eval'`); `css/` added to the static allowlist and SW precache.
+- Service-worker cache bumped `studyflow-v19` → … → `studyflow-v24` (steps 7–8: compiled CSS + a11y fixes).
+
+### Verification
+- ESLint: **0 errors** (29 `no-shadow` warnings only).
+- Full Playwright suite: **115 passed**.
+- Lighthouse (localhost): Performance **90** (was 47 with CDN), Accessibility 98, Best Practices 100, SEO 100; TBT 210 ms, CLS 0.
+- Perf stress: 500 tasks render in 999 ms; 200 exams in 1025 ms.
+
 ## [v19] — Part B: audit hardening & B3–B6
 
 ### Fixed
