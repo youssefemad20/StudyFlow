@@ -119,6 +119,13 @@ export default {
     const userRequest = body.request || body.prompt || body.message || '';
     const studentSchedule = body.schedule || {};
 
+    if (JSON.stringify(body).length > 1_000_000) {
+      return new Response(JSON.stringify({ error: 'PAYLOAD_TOO_LARGE', message: 'Request body exceeds 1MB limit.' }), {
+        status: 413,
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
+      });
+    }
+
     if (!userRequest.trim()) {
       return new Response(JSON.stringify({ error: 'BAD_REQUEST', message: 'Request text is required.' }), {
         status: 400,
@@ -174,14 +181,22 @@ Reply ONLY with valid JSON in this exact structure:
 
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
-          const response = await fetch(endpointUrl, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': apiKey,
-            },
-            body: JSON.stringify(geminiPayload),
-          });
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 25000);
+          let response;
+          try {
+            response = await fetch(endpointUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey,
+              },
+              body: JSON.stringify(geminiPayload),
+              signal: controller.signal,
+            });
+          } finally {
+            clearTimeout(timeoutId);
+          }
 
           lastStatus = response.status;
 
@@ -234,7 +249,7 @@ Reply ONLY with valid JSON in this exact structure:
 
     return new Response(JSON.stringify({
       error: 'PROXY_REQUEST_FAILED',
-      message: lastError || 'Failed to contact AI models after trying all candidate fallbacks.'
+      message: 'The AI service encountered an error. Please try again later.'
     }), {
       status: lastStatus || 500,
       headers: { 'Content-Type': 'application/json', ...corsHeaders },

@@ -37,11 +37,15 @@ test('systematic XSS injection payload check across all user inputs and import f
     localStorage.setItem('studyflow_v1', JSON.stringify(data));
   });
 
-  // Visit every page/tab
   const pages = ['dashboard', 'schedule', 'tasks', 'exams', 'pomodoro', 'stats', 'settings'];
   for (const p of pages) {
     await page.goto(`/#${p}`);
     await page.waitForLoadState('domcontentloaded');
+    const xss = await page.evaluate(() => window.__xss);
+    if (xss) {
+      console.log('XSS triggered on page:', p);
+      break;
+    }
   }
 
   const xssTriggered = await page.evaluate(() => window.__xss);

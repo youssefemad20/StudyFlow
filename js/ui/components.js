@@ -236,7 +236,6 @@
     const previous = document.activeElement;
     const items = _focusable(root);
     const first = items[0];
-    const last = items[items.length - 1];
     if (first) first.focus();
 
     const onKey = e => {
@@ -339,7 +338,6 @@
   function renderNav() {
     const currentPage = (window.state && window.state.getCurrentPage()) || 'dashboard';
     const t = key => (window.i18n && window.i18n.t(key)) || key.split('.').pop();
-    const isRtl = document.documentElement.dir === 'rtl';
     const collapsed = localStorage.getItem('studyflow_sidebar_collapsed') === 'true';
     const collapseLabel = collapsed
       ? t('nav.expandSidebar')
@@ -445,7 +443,7 @@
 
     mobileToggle.onclick = () => setDrawer(!document.body.classList.contains('sidebar-drawer-open'));
     backdrop.onclick = () => setDrawer(false);
-    sidebar.querySelector('[data-sidebar-collapse]').addEventListener('click', () => {
+    sidebar.querySelector('[data-sidebar-collapse]')?.addEventListener('click', () => {
       const next = root.dataset.sidebarCollapsed !== 'true';
       localStorage.setItem('studyflow_sidebar_collapsed', String(next));
       renderNav();

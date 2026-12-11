@@ -42,10 +42,6 @@
     return (window.i18n && window.i18n.currentLang) || 'ar';
   }
 
-  function isRTL() {
-    return document.documentElement.dir === 'rtl' || getLang() === 'ar';
-  }
-
   function toMinutes(hhmm) {
     if (!hhmm) return 0;
     const match = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm).trim());
@@ -339,14 +335,14 @@
     let parsed = null;
     try {
       parsed = JSON.parse(cleaned);
-    } catch (e) {
+    } catch {
       // Try to extract JSON object between first { and last }
       const firstBrace = cleaned.indexOf('{');
       const lastBrace = cleaned.lastIndexOf('}');
       if (firstBrace !== -1 && lastBrace > firstBrace) {
         try {
           parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
-        } catch (inner) {
+        } catch {
           throw new Error('INVALID_JSON');
         }
       } else {

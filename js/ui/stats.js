@@ -152,7 +152,7 @@
         <div class="flex items-center gap-2 py-1">
           <span class="w-2.5 h-2.5 rounded-full" style="background:${escHtml(s.subjectColor || 'var(--color-primary)')}"></span>
           <span class="text-sm text-gray-700 dark:text-gray-200 flex-1">${escHtml(subjName)}</span>
-          <span class="text-xs text-gray-400 dark:text-gray-500">${escHtml(s.time || '')}</span>
+          <span class="text-xs text-gray-400 dark:text-gray-500">${escHtml(window.components && window.components.formatTime ? window.components.formatTime(s.time) : (s.time || ''))}</span>
           <span class="text-xs text-gray-500 dark:text-gray-400">${Math.round((s.duration || 1500) / 60)} ${t('lbl_minutes')}</span>
         </div>
       `;}).join('');

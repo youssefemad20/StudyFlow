@@ -6,6 +6,7 @@
   'use strict';
 
   let _clockInterval = null;
+  let _renderedDate = null;
 
   const t = (key, vars) => (window.i18n && window.i18n.t(key, vars)) || key;
 
@@ -158,6 +159,7 @@
   function render() {
     // Clear clock interval if re-rendering
     if (_clockInterval) { clearInterval(_clockInterval); _clockInterval = null; }
+    _renderedDate = todayISO();
 
     const data = (window.storage && window.storage.getAll()) || {};
     const profile = data.profile || {};
@@ -378,6 +380,10 @@
   function updateClock() {
     const el = document.getElementById('dash-clock');
     if (!el) { clearInterval(_clockInterval); return; }
+    if (_renderedDate && todayISO() !== _renderedDate) {
+      render();
+      return;
+    }
     const now = new Date();
     const hhmm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
     el.textContent = (window.components && window.components.formatTime)

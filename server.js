@@ -257,12 +257,20 @@ ${userRequest}`;
 
 // ── Static File Server with Allowlist & Path Traversal Protection ─────────
 function serveStaticFile(req, res) {
-  let reqPath = decodeURI(req.url.split('?')[0]);
-  if (reqPath === '/' || reqPath === '') reqPath = '/index.html';
-
-  const cleanPath = reqPath.replace(/^[/\\]+/, '');
   const resolvedBase = path.resolve(__dirname);
-  const resolvedTarget = path.resolve(resolvedBase, cleanPath);
+  let resolvedTarget;
+
+  try {
+    let reqPath = decodeURI(req.url.split('?')[0]);
+    if (reqPath === '/' || reqPath === '') reqPath = '/index.html';
+
+    const cleanPath = reqPath.replace(/^[/\\]+/, '');
+    resolvedTarget = path.resolve(resolvedBase, cleanPath);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.end('400 Bad Request');
+    return;
+  }
 
   if (!resolvedTarget.toLowerCase().startsWith(resolvedBase.toLowerCase()) || !fs.existsSync(resolvedTarget)) {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -271,23 +279,15 @@ function serveStaticFile(req, res) {
   }
 
   const ext = path.extname(resolvedTarget).toLowerCase();
-  const rel = path.relative(resolvedBase, resolvedTarget).toLowerCase();
+  const rel = path.relative(resolvedBase, resolvedTarget).split(path.sep).join('/').toLowerCase();
 
-  // Allowlist check: block sensitive files/folders
-  if (
-    rel.startsWith('.') ||
-    rel.includes('node_modules') ||
-    rel.includes('tests') ||
-    rel.includes('proxy') ||
-    rel.includes('api') ||
-    rel.includes('opencode.json') ||
-    rel.includes('project_brief') ||
-    rel.includes('issues') ||
-    rel.includes('changelog') ||
-    rel.includes('server.js') ||
-    rel.includes('package.json') ||
-    !PUBLIC_EXTENSIONS.has(ext)
-  ) {
+  // Positive allowlist: only known public assets are ever served.
+  const ALLOWED_FILES = new Set(['index.html', 'manifest.json', 'sw.js']);
+  const ALLOWED_DIRS = ['js/', 'icons/'];
+  const isAllowedPath =
+    ALLOWED_FILES.has(rel) || ALLOWED_DIRS.some(dir => rel.startsWith(dir));
+
+  if (!isAllowedPath || !PUBLIC_EXTENSIONS.has(ext)) {
     res.writeHead(403, { 'Content-Type': 'text/plain' });
     res.end('403 Forbidden');
     return;
@@ -310,7 +310,7 @@ const server = http.createServer((req, res) => {
   // Security headers on all responses
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com;");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com;");
 
   const urlObj = new URL(req.url, 'http://localhost');
   if (urlObj.pathname === '/api/generate') {

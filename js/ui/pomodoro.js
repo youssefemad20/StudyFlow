@@ -7,6 +7,7 @@
   let timerInterval = null;
   let timeLeft = 0;
   let totalTime = 0;
+  let endTime = 0;
   let isRunning = false;
   let currentPhase = 'focus'; // 'focus' | 'break'
   let selectedSubject = null;
@@ -26,7 +27,7 @@
       gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.2);
       osc.start(ctx.currentTime);
       osc.stop(ctx.currentTime + 1.2);
-    } catch (e) {
+    } catch {
       // Audio not available
     }
   }
@@ -122,6 +123,7 @@
     clearInterval(timerInterval);
     timerInterval = null;
     isRunning = false;
+    endTime = 0;
     if (window.state && window.state.updateStreak) window.state.updateStreak();
 
     if (currentPhase === 'focus') {
@@ -148,25 +150,37 @@
     updateSessionCounter();
   }
 
+  function tick() {
+    if (!isRunning) return;
+    const remaining = Math.max(0, Math.round((endTime - Date.now()) / 1000));
+    timeLeft = remaining;
+    updateDisplay();
+    if (remaining <= 0) {
+      endTime = 0;
+      onPhaseComplete();
+    }
+  }
+
   function startTimer() {
     if (isRunning) return;
     isRunning = true;
+    if (!endTime) endTime = Date.now() + timeLeft * 1000;
     updateButtons();
-    timerInterval = setInterval(() => {
-      if (timeLeft <= 0) {
-        onPhaseComplete();
-        return;
-      }
-      timeLeft--;
-      updateDisplay();
-    }, 1000);
+    updateDisplay();
+    timerInterval = setInterval(tick, 250);
+    tick();
   }
 
   function pauseTimer() {
     if (!isRunning) return;
     isRunning = false;
+    if (endTime) {
+      timeLeft = Math.max(0, Math.round((endTime - Date.now()) / 1000));
+    }
+    endTime = 0;
     clearInterval(timerInterval);
     timerInterval = null;
+    updateDisplay();
     updateButtons();
   }
 
@@ -174,6 +188,7 @@
     clearInterval(timerInterval);
     timerInterval = null;
     isRunning = false;
+    endTime = 0;
     currentPhase = 'focus';
     const s = getSettings();
     timeLeft = s.work;

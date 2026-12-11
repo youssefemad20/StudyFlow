@@ -214,8 +214,6 @@
   function getItemsForDate(dateStr) {
     if (!window.storage) return [];
     const data = window.storage.getAll();
-    const date = new Date(dateStr + 'T00:00:00');
-    const dow = dayName(date);
     const items = [];
 
     // School schedule blocks (weekly recurring, split-aware)

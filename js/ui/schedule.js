@@ -407,18 +407,6 @@
   /* ─── Manage Schedule ────────────────────────────────── */
   function renderManageView(data) {
     const lang = (window.i18n && i18n.currentLang) || 'en';
-    const subjects = (data.subjects || []).map(s => {
-      const name = (window.curriculum && window.curriculum.subjectDisplayName(s, lang)) || s.name;
-      return `<option value="${s.id}">${name}</option>`;
-    }).join('');
-
-    const daysOptions = DAY_KEYS.map((k, i) =>
-      `<option value="${k}">${t('day_' + k) || DAYS_EN[i]}</option>`
-    ).join('');
-    const recurrenceOptions = ['none', 'daily', 'weekly', 'monthly', 'yearly', 'schoolDays'].map(value =>
-      `<option value="${value}">${t('repeat.' + value)}</option>`
-    ).join('');
-
     // School days table
     const schoolRows = DAY_KEYS.map((key, idx) => {
       const d   = (data.schedule || {})[key] || {};
@@ -1398,12 +1386,6 @@
     data.hobbies = (data.hobbies || []).filter(h => h.id !== id);
     window.storage && window.storage.saveAll(data);
     render();
-  }
-
-  function addDaysStr(dateStr, days) {
-    const [y, m, d] = dateStr.split('-').map(Number);
-    const dt = new Date(y, m - 1, d + days);
-    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
   }
 
   function findSeries(type, id, data) {

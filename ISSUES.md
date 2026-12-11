@@ -39,3 +39,25 @@ Status of the Stage-2 bug list from `PROJECT_BRIEF.md` and accepted limitations.
 ## New limitations (v18)
 
 - None in recurrence/scopes; all edit/delete scope options and global event details are fully operational and verified by 42 automated tests.
+
+## Part B audit (B1/B2 hardening + B3–B6)
+
+### Fixed
+
+| Item | Result |
+|------|--------|
+| B1/B2 ESLint | 0 errors, 0 unused vars, redeclare clean; browser globals whitelisted; 132 style warnings (`no-shadow`, `no-use-before-define`) classified as noise |
+| Static allowlist | Positive allowlist (`index.html`, `manifest.json`, `sw.js`, `js/`, `icons/`); 20 private paths return 403/404 |
+| Proxy hardening | 1 MB body limit (413), 25 s upstream timeout, generic error messages, 40/min rate limit |
+| CSP | Tailwind/Chart.js CDN + Google Fonts origins added; zero violations across all pages |
+| XSS | AI reply and all user fields escaped; 50 KB payload bounded and responsive |
+| B3 dates | Dashboard rolls date/timeline at midnight; week view is Saturday-first |
+| B4 timers | Pomodoro timestamp-based (`endTime`), accurate across time jumps, pause/resume, exactly-once logging, resets on reload, continues across in-app navigation |
+| B5 persistence | Corrupt JSON → safe defaults; missing keys filled; future schema boots; export/import deep-equal; reset works; quota errors caught |
+| B6 PWA | Manifest installability valid; app shell reloads offline via service worker v19 |
+| Minor | Stats pomodoro time renders as 12-hour; sidebar listener null-guarded |
+
+### Verified
+
+- `npx playwright test` — **74 passed**.
+- Service worker `studyflow-v19`; `/api/generate` is never cached.

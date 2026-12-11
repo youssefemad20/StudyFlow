@@ -40,7 +40,6 @@
     const settings = data.settings || {};
 
     // 1. Language - Always Arabic
-    const savedLang = 'ar';
     if (window.i18n && typeof window.i18n.setLanguage === 'function') {
       window.i18n.setLanguage('ar');
     } else {

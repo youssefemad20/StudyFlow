@@ -6,10 +6,6 @@
 
   const instances = {}; // id -> Chart instance
 
-  function isDark() {
-    return document.documentElement.classList.contains('dark');
-  }
-
   function themeColors() {
     return {
       grid: colorWithAlpha('var(--text-base)', 0.08),
@@ -41,7 +37,7 @@
 
   function destroyAll() {
     Object.keys(instances).forEach(id => {
-      try { instances[id].destroy(); } catch (_) {}
+      try { instances[id].destroy(); } catch {}
       delete instances[id];
     });
   }

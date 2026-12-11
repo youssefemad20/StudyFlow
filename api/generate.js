@@ -108,6 +108,12 @@ export default async function handler(req, res) {
 
   // 3. Extract request payload
   const body = req.body || {};
+  if (JSON.stringify(body).length > 1_000_000) {
+    return res.status(413).json({
+      error: 'PAYLOAD_TOO_LARGE',
+      message: 'Request body exceeds 1MB limit.'
+    });
+  }
   const userRequest = body.request || body.prompt || body.message || '';
   const studentSchedule = body.schedule || {};
 
@@ -170,14 +176,22 @@ Reply ONLY with valid JSON in this exact structure:
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
-        const response = await fetch(endpointUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey,
-          },
-          body: JSON.stringify(geminiPayload),
-        });
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 25000);
+        let response;
+        try {
+          response = await fetch(endpointUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            },
+            body: JSON.stringify(geminiPayload),
+            signal: controller.signal,
+          });
+        } finally {
+          clearTimeout(timeoutId);
+        }
 
         lastStatus = response.status;
 
@@ -229,6 +243,6 @@ Reply ONLY with valid JSON in this exact structure:
 
   return res.status(lastStatus || 500).json({
     error: 'PROXY_REQUEST_FAILED',
-    message: lastErrorData || 'Failed to communicate with AI models after trying all fallback candidates.'
+    message: 'The AI service encountered an error. Please try again later.'
   });
 }

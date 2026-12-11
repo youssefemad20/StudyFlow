@@ -67,7 +67,7 @@
         storage.saveAll(data);
         showToast(t('toast_imported'), 'success');
         render();
-      } catch (err) {
+      } catch {
         showToast(t('settings.toastImportInvalid'), 'error');
       }
     };
@@ -113,11 +113,11 @@
     mc.classList.remove('hidden');
     window.components.colorPicker('edit-subj-color-picker', selectedColor, color => { selectedColor = color; });
 
-    document.getElementById('edit-subj-cancel').addEventListener('click', closeModal);
-    document.getElementById('edit-subj-overlay').addEventListener('click', e => {
+    document.getElementById('edit-subj-cancel')?.addEventListener('click', closeModal);
+    document.getElementById('edit-subj-overlay')?.addEventListener('click', e => {
       if (e.target.id === 'edit-subj-overlay') closeModal();
     });
-    document.getElementById('edit-subj-save').addEventListener('click', () => {
+    document.getElementById('edit-subj-save')?.addEventListener('click', () => {
       const newName  = document.getElementById('edit-subj-name').value.trim();
       const newColor = selectedColor;
       if (!newName) { showToast(t('settings.subjectNameRequired'), 'error'); return; }
@@ -306,7 +306,6 @@
     const subjects  = (window.storage && storage.get('subjects')) || [];
 
     const isDark = document.documentElement.classList.contains('dark');
-    const isAR   = lang() === 'ar';
 
     const pomWork  = settings.pomodoroWork  || 25;
     const pomBreak = settings.pomodoroBreak || 5;

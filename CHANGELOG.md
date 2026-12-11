@@ -3,6 +3,22 @@
 All notable changes to StudyFlow are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions match the service-worker cache name.
 
+## [v19] — Part B: audit hardening & B3–B6
+
+### Fixed
+- **B1/B2:** ESLint cleanup (0 errors, 0 unused vars, 0 redeclarations); positive static-file allowlist; proxy 1 MB body cap (413), 25 s timeout, generic errors, and a 40/min rate limit; CSP extended for Tailwind/Chart.js CDN and Google Fonts; AI reply/user input fully escaped.
+- **B3:** dashboard re-renders date and timeline at midnight; week view header starts Saturday with consecutive dates.
+- **B4:** pomodoro timer is timestamp-based (`endTime`), accurate across clock jumps, freezes on pause, logs each completed focus phase exactly once, resets on reload, and keeps running across in-app navigation.
+- **B5:** corrupt JSON falls back to defaults, missing keys are filled, future schema versions still boot, export/import round-trips exactly, reset works, and storage quota errors are caught.
+- **B6:** manifest installability fields validated; the app shell reloads offline through the service worker.
+- Stats now shows pomodoro times in 12-hour format; sidebar listener is null-guarded.
+
+### Changed
+- Service-worker cache bumped `studyflow-v18` → `studyflow-v19`.
+
+### Tests
+- Added `tests/b1b2-audit.spec.js`, `tests/b1b2-migration.spec.js`, `tests/b1b2-time-scan.spec.js`, and `tests/b3-b6.spec.js`; full suite **74 passed**.
+
 ## [v17] — Part A2: Arabic 12-hour time & recurrence
 
 ### Added

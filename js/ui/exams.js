@@ -104,8 +104,6 @@
     `;
   }
 
-  function isRtlLanguage() { return document.documentElement.dir === 'rtl'; }
-
   /**
    * Main render function
    */
@@ -118,8 +116,6 @@
     const studySessions = data.studySessions || [];
     const subjects = data.subjects || [];
     const lang = (window.i18n && i18n.currentLang) || 'en';
-
-    const isRtl = document.documentElement.dir === 'rtl';
 
     let html = `
       <div class="exams-page p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
@@ -556,7 +552,6 @@
    */
   function openAddModal() {
     const subjects = (window.storage && window.storage.get('subjects')) || [];
-    const isRtl = document.documentElement.dir === 'rtl';
     const lang = (window.i18n && i18n.currentLang) || 'en';
 
     let subjectOptions = subjects.map(s => {
@@ -697,7 +692,6 @@
     if (!exam) return;
 
     const subjects = (window.storage && window.storage.get('subjects')) || [];
-    const isRtl = document.documentElement.dir === 'rtl';
     const lang = (window.i18n && i18n.currentLang) || 'en';
 
     const subjectOptions = subjects.map(s => {

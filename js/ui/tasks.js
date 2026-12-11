@@ -208,15 +208,15 @@
                onchange="tasksUI._toggleDone('${task.id}', this.checked, '${occDate}')">
         <div class="flex-1 min-w-0 cursor-pointer" onclick="tasksUI._openEditModal('${task.id}', '${occDate}')">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="font-medium text-sm ${done ? 'line-through text-gray-400' : 'text-gray-900 dark:text-gray-100'}">
-              ${task.title}
-            </span>
-            ${badge}
-            ${pill}
-            ${timeLabel}
-            ${repeatLabel}
-          </div>
-          ${task.notes ? `<div class="text-xs text-gray-400 dark:text-gray-500 truncate mt-0.5">${task.notes}</div>` : ''}
+             <span class="font-medium text-sm ${done ? 'line-through text-gray-400' : 'text-gray-900 dark:text-gray-100'}">
+               ${window.components && window.components.escapeHtml ? window.components.escapeHtml(task.title) : task.title}
+             </span>
+             ${badge}
+             ${pill}
+             ${timeLabel}
+             ${repeatLabel}
+           </div>
+           ${task.notes ? `<div class="text-xs text-gray-400 dark:text-gray-500 truncate mt-0.5">${window.components && window.components.escapeHtml ? window.components.escapeHtml(task.notes) : task.notes}</div>` : ''}
         </div>
       </div>`;
   }
