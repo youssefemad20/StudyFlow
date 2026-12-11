@@ -109,7 +109,8 @@ test.describe('B1/B2 security audit', () => {
     const csp = first.headers()['content-security-policy'];
     expect(csp).toBeTruthy();
     expect(csp).toContain("default-src 'self'");
-    expect(csp).toContain('https://cdn.tailwindcss.com');
+    expect(csp).not.toContain('https://cdn.tailwindcss.com');
+    expect(csp).not.toContain("'unsafe-eval'");
     expect(csp).toContain('https://cdn.jsdelivr.net');
     expect(csp).toContain('https://fonts.googleapis.com');
     expect(csp).toContain('https://fonts.gstatic.com');
