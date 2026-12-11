@@ -14,9 +14,11 @@
   const DEFAULT_PROXY_ENDPOINT = '/api/generate';
   
   function getEndpoint() {
-    return window.STUDYFLOW_AI_ENDPOINT ||
-           localStorage.getItem('studyflow_ai_endpoint') ||
-           DEFAULT_PROXY_ENDPOINT;
+    const override = window.STUDYFLOW_AI_ENDPOINT || localStorage.getItem('studyflow_ai_endpoint');
+    if (override && (override.startsWith('/') || override.startsWith(window.location.origin))) {
+      return override;
+    }
+    return DEFAULT_PROXY_ENDPOINT;
   }
 
   const state = {

@@ -498,6 +498,16 @@
 
   function pad2(n) { return String(n).padStart(2, '0'); }
 
+  function escapeHtml(str) {
+    if (typeof str !== 'string') return String(str || '');
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
   function timePicker(id, value, opts = {}) {
     const tt = key => (window.i18n && window.i18n.t(key)) || key.split('.').pop();
     const parsed = parseHHMM(value);
@@ -761,6 +771,7 @@
     renderNav,
     formatTime,
     formatTimeRange,
+    escapeHtml,
     timePicker,
     syncTimePicker,
     setTimePicker,

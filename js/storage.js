@@ -192,12 +192,36 @@
    * Parse and import a JSON string.
    * Returns true on success, false on failure.
    */
+  function sanitizeRecurrence(r) {
+    if (!r || typeof r !== 'object') return { freq: 'none', end: { type: 'never' } };
+    const freq = ['none', 'daily', 'weekly', 'monthly', 'yearly', 'schoolDays'].includes(r.freq) ? r.freq : 'none';
+    const interval = Math.min(365, Math.max(1, Number(r.interval) || 1));
+    let end = r.end;
+    if (!end || typeof end !== 'object') end = { type: 'never' };
+    if (end.type === 'count') {
+      end.count = Math.min(10000, Math.max(1, Number(end.count) || 1));
+    }
+    return { ...r, freq, interval, end };
+  }
+
   function importData(jsonString) {
     try {
+      if (typeof jsonString !== 'string' || jsonString.length > 10 * 1024 * 1024) return false;
       const parsed = JSON.parse(jsonString);
       if (typeof parsed !== 'object' || parsed === null) return false;
-      // Basic structure validation
       if (parsed.version === undefined) return false;
+      if (Object.prototype.hasOwnProperty.call(parsed, '__proto__') || Object.prototype.hasOwnProperty.call(parsed, 'constructor')) return false;
+
+      ['lessons', 'privateLessons', 'hobbies', 'tasks', 'exams'].forEach(key => {
+        if (Array.isArray(parsed[key])) {
+          parsed[key] = parsed[key].map(item => {
+            if (!item || typeof item !== 'object') return item;
+            if (item.recurrence) item.recurrence = sanitizeRecurrence(item.recurrence);
+            return item;
+          });
+        }
+      });
+
       saveAll(deepMerge(defaultData(), parsed));
       return true;
     } catch (e) {
