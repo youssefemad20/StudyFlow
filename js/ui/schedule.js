@@ -1549,6 +1549,7 @@
     _updateRepeatEnd,
     _setRecurrenceDate,
     _closeModal,
+    _closeDetail,
     _saveLesson,
     _editLesson,
     _deleteLesson,
