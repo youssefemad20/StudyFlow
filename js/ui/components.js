@@ -474,15 +474,10 @@
     const [h, m] = String(hhmm).split(':').map(Number);
     if (!Number.isFinite(h) || !Number.isFinite(m)) return hhmm;
     const lang = (window.i18n && window.i18n.getCurrentLang()) || 'en';
-    try {
-      // Explicit hour12 guarantees Arabic ص/م output regardless of locale defaults.
-      return new Date(1970, 0, 1, h, m).toLocaleTimeString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US',
-        { hour: 'numeric', minute: '2-digit', hour12: true });
-    } catch {
-      const suffix = h < 12 ? 'ص' : 'م';
-      const h12 = ((h + 11) % 12) + 1;
-      return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
-    }
+    const suffix = h < 12 ? (lang === 'ar' ? 'ص' : 'AM') : (lang === 'ar' ? 'م' : 'PM');
+    const h12 = ((h + 11) % 12) + 1;
+    const mStr = String(m).padStart(2, '0');
+    return `${h12}:${mStr} ${suffix}`;
   }
 
   function formatTimeRange(start, end) {
@@ -584,7 +579,7 @@
     if (!isoDate) return '';
     const lang = (window.i18n && window.i18n.getCurrentLang()) || 'en';
     try {
-      return new Date(isoDate + 'T00:00:00').toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US',
+      return new Date(isoDate + 'T00:00:00').toLocaleDateString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US',
         { year: 'numeric', month: 'short', day: 'numeric' });
     } catch {
       return isoDate;

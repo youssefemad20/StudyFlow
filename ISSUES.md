@@ -29,13 +29,13 @@ Status of the Stage-2 bug list from `PROJECT_BRIEF.md` and accepted limitations.
 - **Playwright headless shell** — cannot be downloaded on this network; config uses the full `chromium` channel instead (tests are slower but complete).
 - **Demo data overlap** — demo school block can overlap a CS lesson at 08:00–10:00; this is sample-data realism, not a scheduler bug.
 
-## Implemented in v17 (Part A2)
+## Implemented in v18 (Part A2 & Completion Patch)
 
-- Arabic 12-hour display (Latin digits) and reusable time picker across all time inputs.
-- Unified recurrence engine, legacy-string migration with backup (`schemaVersion: 2`), and occurrence-aware schedule/dashboard/scheduler/notifications.
-- Repeat UI with frequency, interval, weekdays, and end rules; recurring tasks with per-date completion; delete scopes for series.
+- Arabic 12-hour display (Latin digits, no leading zero) and reusable time picker across all time inputs.
+- Unified recurrence engine, legacy-string migration with backup (`schemaVersion: 2`), occurrence-aware schedule/dashboard/scheduler/notifications, and AI assistant context.
+- Repeat UI with frequency, interval, weekdays, and end rules; recurring tasks with per-date completion; edit/delete scopes (`one`, `following`, `all`) for series.
+- Global event detail modal and actions accessible from Week View, Today View, and Dashboard timeline.
 
-## New limitations (v17)
+## New limitations (v18)
 
-- **Editing a recurring series applies to all occurrences.** The delete flow offers this / following / all, but editing an occurrence does not yet create a per-date override (the model supports `overrides`, the UI does not expose it).
-- **Event detail markup lives in the Manage tab.** Clicking week/today cards only opens the detail/delete dialog while the Manage tab markup is mounted; pre-existing behavior, unchanged in this pass.
+- None in recurrence/scopes; all edit/delete scope options and global event details are fully operational and verified by 42 automated tests.

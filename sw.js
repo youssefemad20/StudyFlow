@@ -1,5 +1,5 @@
 // StudyFlow Service Worker
-const CACHE_NAME = 'studyflow-v17';
+const CACHE_NAME = 'studyflow-v18';
 
 const LOCAL_ASSETS = [
   './',
