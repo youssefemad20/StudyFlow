@@ -240,12 +240,14 @@
   /* ─── renderEventCard ────────────────────────────────── */
   function renderEventCard(item, type) {
     const color = TYPE_COLORS[type] || TYPE_COLORS.task;
-    const loc   = item.location ? `<span class="text-xs opacity-70 ml-1">📍${item.location}</span>` : '';
+    const safeLoc = window.components && window.components.escapeHtml ? window.components.escapeHtml(item.location) : item.location;
+    const safeLabel = window.components && window.components.escapeHtml ? window.components.escapeHtml(item.label) : item.label;
+    const loc   = item.location ? `<span class="text-xs opacity-70 ml-1">📍${safeLoc}</span>` : '';
     return `
       <div class="event-card h-full overflow-hidden border-l-4 rounded-lg px-2 py-1 cursor-pointer text-xs select-none ${color}"
            data-id="${item.id || ''}" data-type="${type}" data-date="${item.occurrenceDate || ''}"
            onclick="scheduleUI._onCardClick(this)">
-        <div class="font-semibold truncate">${item.label}</div>
+        <div class="font-semibold truncate">${safeLabel}</div>
         <div class="opacity-80">${window.components.formatTimeRange(item.start, item.end)}${loc}</div>
       </div>`;
   }
@@ -1162,6 +1164,7 @@
     if (!modal) return;
     modal.classList.add('hidden');
     modal.classList.remove('flex');
+    modal.style.display = 'none';
     if (modal._focusCleanup) {
       modal._focusCleanup();
       modal._focusCleanup = null;
@@ -1509,17 +1512,20 @@
            </div>`
         : `<div class="mt-4"><button class="w-full border border-red-300 text-red-500 rounded-xl py-2 text-sm"
                      onclick="scheduleUI._deleteOccurrence('${type}','${item.id}','${occurrenceDate}')">${t('delete') || 'Delete'}</button></div>`;
-      const title = occ.label || occ.title || occ.name || `${type} ${rule.freq !== 'none' ? `· ${recurrenceLabel(item)}` : ''}`;
+      const rawTitle = occ.label || occ.title || occ.name || `${type} ${rule.freq !== 'none' ? `· ${recurrenceLabel(item)}` : ''}`;
+      const title = window.components && window.components.escapeHtml ? window.components.escapeHtml(rawTitle) : rawTitle;
       const startTime = occ.start || occ.time;
       const endTime = occ.end || (occ.time ? minutesToTime(timeToMinutes(occ.time) + 30) : '');
+      const safeLoc = occ.location ? (window.components && window.components.escapeHtml ? window.components.escapeHtml(occ.location) : occ.location) : '';
+      const safeNotes = occ.notes ? (window.components && window.components.escapeHtml ? window.components.escapeHtml(occ.notes) : occ.notes) : '';
       content.innerHTML = `
         <h3 id="event-detail-title" class="font-bold text-lg mb-3">${title}</h3>
         <p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('type') || 'Type'}:</strong> ${t('eventType.' + type) || type}</p>
         ${startTime ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('time') || 'Time'}:</strong> ${window.components.formatTimeRange(startTime, endTime)}</p>` : ''}
         ${occurrenceDate ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('date') || 'Date'}:</strong> ${window.components.formatDate(occurrenceDate)}</p>` : ''}
         ${rule.freq !== 'none' ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('repeat.summary')}:</strong> ${recurrenceLabel(item)}</p>` : ''}
-        ${occ.location ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('location') || 'Location'}:</strong> ${occ.location}</p>` : ''}
-        ${occ.notes ? `<p class="text-sm text-gray-600 dark:text-gray-400 mt-2">${occ.notes}</p>` : ''}
+        ${safeLoc ? `<p class="text-sm text-gray-600 dark:text-gray-400 mb-1"><strong>${t('location') || 'Location'}:</strong> ${safeLoc}</p>` : ''}
+        ${safeNotes ? `<p class="text-sm text-gray-600 dark:text-gray-400 mt-2">${safeNotes}</p>` : ''}
         ${actions}`;
     } else {
       content.innerHTML = `<p class="text-sm text-gray-600">${el.querySelector('.font-semibold')?.textContent || ''}</p>`;
@@ -1527,6 +1533,7 @@
 
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    modal.style.display = 'flex';
     const box = document.getElementById('event-detail-box');
     if (_detailCleanup) _detailCleanup();
     _detailCleanup = window.components && window.components.setupDialogFocus

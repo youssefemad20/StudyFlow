@@ -196,7 +196,7 @@
                 ${exam.location ? `
                   <div class="text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)] flex items-center gap-1.5">
                     <span>📍</span>
-                    <span>${exam.location}</span>
+                    <span>${window.components && window.components.escapeHtml ? window.components.escapeHtml(exam.location) : exam.location}</span>
                   </div>
                 ` : ''}
               </div>
@@ -209,7 +209,7 @@
               <!-- Notes -->
               ${exam.notes ? `
                 <p class="text-xs text-[var(--text-muted)] bg-[var(--bg-muted)] rounded-md p-2.5 border border-[var(--border-color)] line-clamp-2">
-                  📝 ${exam.notes}
+                  📝 ${window.components && window.components.escapeHtml ? window.components.escapeHtml(exam.notes) : exam.notes}
                 </p>
               ` : ''}
             </div>

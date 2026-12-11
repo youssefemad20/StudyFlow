@@ -299,7 +299,8 @@
   /* ─── Step 2: Subjects (auto-filled, editable) ─── */
   function subjectItem(s) {
     const lang = (_data.lang === 'ar') ? 'ar' : 'en';
-    const label = (window.curriculum && window.curriculum.subjectDisplayName(s, lang)) || s.name;
+    const rawLabel = (window.curriculum && window.curriculum.subjectDisplayName(s, lang)) || s.name;
+    const label = window.components && window.components.escapeHtml ? window.components.escapeHtml(rawLabel) : rawLabel;
     const badge = s.source === 'auto'
       ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300">${t('curriculum.auto')}</span>`
       : '';
@@ -461,9 +462,10 @@
 
   /* ─── Step 3: Private Lessons ─── */
   function lessonItem(l) {
+    const safeName = window.components && window.components.escapeHtml ? window.components.escapeHtml(l.name) : l.name;
     return `
       <div class="flex items-center gap-2 p-2.5 bg-gray-50 dark:bg-gray-700/50 rounded-xl" data-id="${l.id}">
-        <span class="flex-1 text-sm">${l.name} · ${t(`days.${l.day}`)} · ${window.components.formatTimeRange(l.start, l.end)} · ${t(l.recurrence || 'weekly')}${l.recurrence === 'biweekly' ? ` (${l.startDate})` : l.recurrence === 'once' ? ` (${l.date})` : ''}</span>
+        <span class="flex-1 text-sm">${safeName} · ${t(`days.${l.day}`)} · ${window.components.formatTimeRange(l.start, l.end)} · ${t(l.recurrence || 'weekly')}${l.recurrence === 'biweekly' ? ` (${l.startDate})` : l.recurrence === 'once' ? ` (${l.date})` : ''}</span>
         <button class="remove-lesson text-gray-400 hover:text-red-500 text-lg leading-none" data-id="${l.id}">×</button>
       </div>`;
   }
@@ -550,9 +552,10 @@
 
   /* ─── Step 4: Hobbies ─── */
   function hobbyItem(h) {
+    const safeName = window.components && window.components.escapeHtml ? window.components.escapeHtml(h.name) : h.name;
     return `
       <div class="flex items-center gap-2 p-2.5 bg-gray-50 dark:bg-gray-700/50 rounded-xl" data-id="${h.id}">
-        <span class="flex-1 text-sm">${h.name} · ${t(`days.${h.day}`)} · ${window.components.formatTimeRange(h.start, h.end)} · ${t(h.recurrence || 'weekly')}${h.recurrence === 'biweekly' ? ` (${h.startDate})` : h.recurrence === 'once' ? ` (${h.date})` : ''}</span>
+        <span class="flex-1 text-sm">${safeName} · ${t(`days.${h.day}`)} · ${window.components.formatTimeRange(h.start, h.end)} · ${t(h.recurrence || 'weekly')}${h.recurrence === 'biweekly' ? ` (${h.startDate})` : h.recurrence === 'once' ? ` (${h.date})` : ''}</span>
         <button class="remove-hobby text-gray-400 hover:text-red-500 text-lg leading-none" data-id="${h.id}">×</button>
       </div>`;
   }

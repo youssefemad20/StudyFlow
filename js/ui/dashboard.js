@@ -16,7 +16,10 @@
     if (h < 12)      key = 'dashboard.goodMorning';
     else if (h < 17) key = 'dashboard.goodAfternoon';
     else             key = 'dashboard.goodEvening';
-    return t(key).replace('{name}', name || t('dashboard.friend'));
+    const safeName = window.components && window.components.escapeHtml
+      ? window.components.escapeHtml(name || t('dashboard.friend'))
+      : (name || t('dashboard.friend'));
+    return t(key).replace('{name}', safeName);
   }
 
   /* ─── Motivating messages (rotation) ─── */

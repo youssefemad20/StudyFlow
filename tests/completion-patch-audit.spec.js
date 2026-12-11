@@ -65,9 +65,9 @@ test('edit-scope-all', async ({ page }) => {
 test('event-details-from-week-view', async ({ page }) => {
   await seed(page);
   await page.goto('/#schedule');
-  await page.click('.event-card');
+  await page.locator('.event-card').first().click();
   await expect(page.locator('#event-detail-modal')).toBeVisible();
-  await page.evaluate(() => window.scheduleUI._closeDetail());
+  await page.locator('#event-detail-close').click();
   await expect(page.locator('#event-detail-modal')).toBeHidden();
 });
 
