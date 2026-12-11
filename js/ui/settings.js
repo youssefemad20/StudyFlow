@@ -160,14 +160,14 @@
     return `
       <div class="space-y-3" id="settings-curriculum-fields">
         <div>
-          <label class="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">${t('curriculum.stage')}</label>
+          <label for="set-stage" class="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">${t('curriculum.stage')}</label>
           <select id="set-stage" class="w-full border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200">
             <option value="">${t('curriculum.selectStage')}</option>
             ${stages.map(s => `<option value="${s.id}" ${selection.stage === s.id ? 'selected' : ''}>${optLabel(s)}</option>`).join('')}
           </select>
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">${t('curriculum.grade')}</label>
+          <label for="set-grade" class="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">${t('curriculum.grade')}</label>
           <select id="set-grade" ${grades.length ? '' : 'disabled'} class="w-full border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 disabled:opacity-50">
             <option value="">${t('curriculum.selectGrade')}</option>
             ${grades.map(g => `<option value="${g}" ${Number(selection.grade) === g ? 'selected' : ''}>${t('curriculum.gradeN', { n: g })}</option>`).join('')}
@@ -184,7 +184,7 @@
           </div>
         </div>
         <div id="set-track-wrap" class="${needsTrack ? '' : 'hidden'}">
-          <label class="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">${t('curriculum.track')}</label>
+          <label for="set-track" class="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">${t('curriculum.track')}</label>
           <select id="set-track" class="w-full border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200">
             <option value="">${t('curriculum.selectTrack')}</option>
             ${tracks.map(tr => `<option value="${tr.id}" ${selection.track === tr.id ? 'selected' : ''}>${optLabel(tr)}</option>`).join('')}
@@ -192,7 +192,7 @@
         </div>
         ${electives.length > 0 ? `
         <div id="set-elective-wrap">
-          <label class="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
+          <label for="set-elective" class="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">
             مادة التخصص الاختيارية لهذا المسار
           </label>
           <select id="set-elective" class="w-full border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200">
@@ -206,7 +206,7 @@
           <span class="font-medium text-gray-700 dark:text-gray-300 bg-gray-200 dark:bg-gray-600 px-2 py-0.5 rounded">لم يتم التحديد بعد (سنة تمهيدية عامة)</span>
         </div>` : ''}
         <div>
-          <label class="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">${t('curriculum.term')} <span class="text-xs text-gray-400">(${t('curriculum.optional')})</span></label>
+          <label for="set-term" class="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">${t('curriculum.term')} <span class="text-xs text-gray-400">(${t('curriculum.optional')})</span></label>
           <select id="set-term" class="w-full border border-gray-200 dark:border-gray-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200">
             <option value="">${t('curriculum.selectTerm')}</option>
             ${terms.map(tm => `<option value="${tm.id}" ${Number(selection.term) === tm.id ? 'selected' : ''}>${optLabel(tm)}</option>`).join('')}
@@ -330,7 +330,7 @@
               ${t('btn_edit')}
             </button>
             <button data-del-subj="${escHtml(s.id)}"
-              class="text-xs text-red-400 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300 px-2 py-1 rounded transition-colors">
+              class="text-xs text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 px-2 py-1 rounded transition-colors">
               ${t('btn_delete')}
             </button>
           </div>
@@ -404,20 +404,20 @@
           <div class="flex items-center justify-between">
             <span class="text-sm text-gray-600 dark:text-gray-300">${t('settings_work_duration')}</span>
             <div class="flex items-center gap-3">
-              <button data-pom-adj="work" data-dir="-1"
+              <button data-pom-adj="work" data-dir="-1" aria-label="${t('settings_decrease')} ${t('settings_work_duration')}"
                 class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-lg font-bold transition-colors">−</button>
               <span id="pom-work-val" class="text-sm font-mono font-bold w-16 text-center text-gray-800 dark:text-gray-100">${pomWork} ${t('lbl_minutes')}</span>
-              <button data-pom-adj="work" data-dir="1"
+              <button data-pom-adj="work" data-dir="1" aria-label="${t('settings_increase')} ${t('settings_work_duration')}"
                 class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-lg font-bold transition-colors">+</button>
             </div>
           </div>
           <div class="flex items-center justify-between">
             <span class="text-sm text-gray-600 dark:text-gray-300">${t('settings_break_duration')}</span>
             <div class="flex items-center gap-3">
-              <button data-pom-adj="break" data-dir="-1"
+              <button data-pom-adj="break" data-dir="-1" aria-label="${t('settings_decrease')} ${t('settings_break_duration')}"
                 class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-lg font-bold transition-colors">−</button>
               <span id="pom-break-val" class="text-sm font-mono font-bold w-16 text-center text-gray-800 dark:text-gray-100">${pomBreak} ${t('lbl_minutes')}</span>
-              <button data-pom-adj="break" data-dir="1"
+              <button data-pom-adj="break" data-dir="1" aria-label="${t('settings_increase')} ${t('settings_break_duration')}"
                 class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-lg font-bold transition-colors">+</button>
             </div>
           </div>
@@ -428,7 +428,7 @@
           <div class="flex items-center justify-between">
             <span class="text-sm text-gray-600 dark:text-gray-300">${t('settings_notif_enable')}</span>
             <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" id="settings-notif-toggle" class="sr-only peer" ${notifEnabled ? 'checked' : ''}/>
+              <input type="checkbox" id="settings-notif-toggle" class="sr-only peer" aria-label="${t('settings_notif_enable')}" ${notifEnabled ? 'checked' : ''}/>
               <div class="w-11 h-6 bg-gray-200 dark:bg-gray-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-400 rounded-full peer peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-0.5 after:start-0.5 after:bg-white after:border after:border-gray-300 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5 rtl:peer-checked:after:-translate-x-5"></div>
             </label>
           </div>
@@ -450,7 +450,7 @@
               <input id="settings-import" type="file" accept=".json" class="sr-only"/>
             </label>
             <button id="settings-demo"
-              class="py-2 px-3 text-sm bg-green-50 dark:bg-green-900/30 hover:bg-green-100 dark:hover:bg-green-900/50 text-green-700 dark:text-green-300 rounded-lg font-medium transition-colors border border-green-200 dark:border-green-700">
+              class="py-2 px-3 text-sm bg-green-50 dark:bg-green-900/30 hover:bg-green-100 dark:hover:bg-green-900/50 text-green-800 dark:text-green-300 rounded-lg font-medium transition-colors border border-green-200 dark:border-green-700">
               🧪 ${t('settings_demo_data')}
             </button>
             <button id="settings-reset"

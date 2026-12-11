@@ -189,7 +189,7 @@
       const stroke = resolveColor(active ? 'var(--color-primary-hover)' : 'var(--border-color)');
       squares.push(`
         <g>
-          <rect x="${x}" y="18" width="${size}" height="${size}" rx="6"
+          <rect x="${x}" y="18" width="${size}" height="${size}" rx="6" role="img"
             fill="${fill}" stroke="${stroke}" stroke-width="1.5"
             aria-label="${key} ${active ? 'active' : 'inactive'}"/>
           <text x="${x + size / 2}" y="13" text-anchor="middle"
@@ -200,7 +200,7 @@
 
     const svgH = size + 24;
     container.innerHTML = `
-      <svg width="${totalW}" height="${svgH}" viewBox="0 0 ${totalW} ${svgH}"
+      <svg width="${totalW}" height="${svgH}" viewBox="0 0 ${totalW} ${svgH}" role="img"
         style="overflow:visible" aria-label="7-day activity heatmap">
         ${squares.join('')}
       </svg>

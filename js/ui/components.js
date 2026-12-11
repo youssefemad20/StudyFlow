@@ -683,7 +683,7 @@
 
   const PRIORITY_CONFIG = {
     low:    { label: 'Low',    classes: 'bg-[var(--bg-muted)] text-[var(--text-muted)] dark:bg-[var(--bg-muted)] dark:text-[var(--text-muted)] border border-[var(--border-color)] dark:border-[var(--border-color)]' },
-    medium: { label: 'Medium', classes: 'bg-[var(--color-secondary-light)] text-[var(--color-secondary)] dark:bg-[var(--bg-muted)] dark:text-[var(--color-secondary)] border border-[var(--color-secondary-border)] dark:border-[var(--color-secondary-hover)]' },
+    medium: { label: 'Medium', classes: 'bg-[var(--color-secondary-light)] text-[rgb(var(--warm-orange-800))] dark:bg-[var(--bg-muted)] dark:text-[var(--color-secondary)] border border-[var(--color-secondary-border)] dark:border-[var(--color-secondary-hover)]' },
     high:   { label: 'High',   classes: 'bg-[var(--color-primary-light)] text-[var(--color-primary)] dark:bg-[var(--bg-muted)] dark:text-[var(--color-primary)] border border-[var(--color-primary-border)] dark:border-[var(--color-primary-border)]' },
   };
 
@@ -701,7 +701,7 @@
     const name  = (window.curriculum && window.curriculum.subjectDisplayName(subject, lang)) || subject.name || 'Unknown';
     const color = subject.color || 'var(--color-primary)';
     return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold text-white shadow-xs"
-                  style="background-color:${color};">${name}</span>`;
+                  style="background-color:color-mix(in srgb, ${color} 62%, #000);">${name}</span>`;
   }
 
   /* ───────────────────────── Empty State ─────────────────────── */

@@ -116,14 +116,14 @@
             </label>`).join('')}
         </div>
         <div class="flex flex-wrap items-center gap-2 text-sm">
-          <select id="${type}-end-type" onchange="scheduleUI._updateRepeatEnd('${type}')"
+          <select id="${type}-end-type" aria-label="${t('repeat.summary')}" onchange="scheduleUI._updateRepeatEnd('${type}')"
                   class="border rounded-lg px-2 py-1 dark:bg-gray-800 dark:border-gray-600">
             <option value="never">${t('repeat.forever')}</option>
             <option value="until">${t('repeat.until')}</option>
             <option value="count">${t('repeat.count')}</option>
           </select>
-          <input type="date" id="${type}-end-until" class="hidden border rounded-lg px-2 py-1 dark:bg-gray-800 dark:border-gray-600">
-          <input type="number" min="1" value="10" id="${type}-end-count"
+          <input type="date" id="${type}-end-until" aria-label="${t('repeat.until')}" class="hidden border rounded-lg px-2 py-1 dark:bg-gray-800 dark:border-gray-600">
+          <input type="number" min="1" value="10" id="${type}-end-count" aria-label="${t('repeat.count')}"
                  class="hidden w-20 border rounded-lg px-2 py-1 dark:bg-gray-800 dark:border-gray-600">
         </div>
       </div>`;
@@ -242,7 +242,7 @@
     const color = TYPE_COLORS[type] || TYPE_COLORS.task;
     const safeLoc = window.components && window.components.escapeHtml ? window.components.escapeHtml(item.location) : item.location;
     const safeLabel = window.components && window.components.escapeHtml ? window.components.escapeHtml(item.label) : item.label;
-    const loc   = item.location ? `<span class="text-xs opacity-70 ml-1">📍${safeLoc}</span>` : '';
+    const loc   = item.location ? `<span class="text-xs ml-1">📍${safeLoc}</span>` : '';
     return `
       <div class="event-card h-full overflow-hidden border-l-4 rounded-lg px-2 py-1 cursor-pointer text-xs select-none ${color}"
            data-id="${item.id || ''}" data-type="${type}" data-date="${item.occurrenceDate || ''}"
@@ -303,7 +303,7 @@
                       ${isToday ? 'text-indigo-600 dark:text-indigo-300' : 'text-gray-600 dark:text-gray-400'}
                       bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700" style="height:${HEADER_H}rem">
             ${t('day_' + key.slice(0,3)) || DAYS_EN[idx].slice(0,3)}<br>
-            <span class="text-xs font-normal opacity-70">${dateStr}</span>
+            <span class="text-xs font-normal">${dateStr}</span>
           </div>
           <div class="relative" style="height:${bodyRem}rem">
             ${hourLines.join('')}
@@ -561,14 +561,14 @@
               </div>
             </div>
             <div>
-              <label class="block text-sm font-medium mb-1">${t('recurrence')}</label>
+              <label for="school-recurrence" class="block text-sm font-medium mb-1">${t('recurrence')}</label>
               <select id="school-recurrence" onchange="scheduleUI._updateRecurrenceFields('school')"
                       class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
                 ${recurrenceOptions}
               </select>
             </div>
             <div id="school-recurrence-date-wrap">
-              <label class="block text-sm font-medium mb-1">${t('firstOccurrence')}</label>
+              <label for="school-recurrence-date" class="block text-sm font-medium mb-1">${t('firstOccurrence')}</label>
               <input type="date" id="school-recurrence-date" onchange="scheduleUI._setRecurrenceDate('school')"
                      class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
             </div>
@@ -589,7 +589,7 @@
           <input type="hidden" id="lesson-id">
           <div class="space-y-3">
             <div>
-              <label class="block text-sm font-medium mb-1">${t('subject') || 'Subject'}</label>
+              <label for="lesson-subject" class="block text-sm font-medium mb-1">${t('subject') || 'Subject'}</label>
               <select id="lesson-subject" class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
                 <option value="">${t('selectSubject') || '— Select subject —'}</option>
                 ${subjects}
@@ -597,20 +597,20 @@
             </div>
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-sm font-medium mb-1">${t('day') || 'Day'}</label>
+                <label for="lesson-day" class="block text-sm font-medium mb-1">${t('day') || 'Day'}</label>
                 <select id="lesson-day" class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
                   ${daysOptions}
                 </select>
               </div>
               <div>
-                <label class="block text-sm font-medium mb-1">${t('recurrence')}</label>
+                <label for="lesson-recurrence" class="block text-sm font-medium mb-1">${t('recurrence')}</label>
                 <select id="lesson-recurrence" onchange="scheduleUI._updateRecurrenceFields('lesson')" class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
                   ${recurrenceOptions}
                 </select>
               </div>
             </div>
             <div id="lesson-recurrence-date-wrap">
-              <label class="block text-sm font-medium mb-1">${t('firstOccurrence')}</label>
+              <label for="lesson-recurrence-date" class="block text-sm font-medium mb-1">${t('firstOccurrence')}</label>
               <input type="date" id="lesson-recurrence-date" onchange="scheduleUI._setRecurrenceDate('lesson')" class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
             </div>
             ${repeatFields('lesson')}
@@ -625,7 +625,7 @@
               </div>
             </div>
             <div>
-              <label class="block text-sm font-medium mb-1">${t('location') || 'Location'}</label>
+              <label for="lesson-location" class="block text-sm font-medium mb-1">${t('location') || 'Location'}</label>
               <input type="text" id="lesson-location" placeholder="${t('locationPlaceholder') || 'e.g. Room 204'}"
                      class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
             </div>
@@ -648,24 +648,24 @@
           <input type="hidden" id="hobby-id">
           <div class="space-y-3">
             <div>
-              <label class="block text-sm font-medium mb-1">${t('hobbyName') || 'Hobby Name'}</label>
+              <label for="hobby-name" class="block text-sm font-medium mb-1">${t('hobbyName') || 'Hobby Name'}</label>
               <input type="text" id="hobby-name" placeholder="${t('hobbyNamePlaceholder') || 'e.g. Guitar, Swimming'}"
                      class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
             </div>
             <div>
-              <label class="block text-sm font-medium mb-1">${t('day') || 'Day'}</label>
+              <label for="hobby-day" class="block text-sm font-medium mb-1">${t('day') || 'Day'}</label>
               <select id="hobby-day" class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
                 ${daysOptions}
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium mb-1">${t('recurrence')}</label>
+              <label for="hobby-recurrence" class="block text-sm font-medium mb-1">${t('recurrence')}</label>
               <select id="hobby-recurrence" onchange="scheduleUI._updateRecurrenceFields('hobby')" class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
                 ${recurrenceOptions}
               </select>
             </div>
             <div id="hobby-recurrence-date-wrap">
-              <label class="block text-sm font-medium mb-1">${t('firstOccurrence')}</label>
+              <label for="hobby-recurrence-date" class="block text-sm font-medium mb-1">${t('firstOccurrence')}</label>
               <input type="date" id="hobby-recurrence-date" onchange="scheduleUI._setRecurrenceDate('hobby')" class="w-full border rounded-lg px-3 py-2 dark:bg-gray-800 dark:border-gray-600">
             </div>
             ${repeatFields('hobby')}

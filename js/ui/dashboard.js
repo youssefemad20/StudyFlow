@@ -243,11 +243,12 @@
         </div>
 
         <!-- Streak card (Solid warm orange accent, flat & crisp) -->
-        <div class="card bg-[var(--color-secondary)] text-white p-4 flex items-center gap-4 border border-[var(--color-secondary-hover)] shadow-sm">
+        <div class="card text-white p-4 flex items-center gap-4 border shadow-sm" style="background-color:rgb(var(--warm-orange-700));border-color:rgb(var(--warm-orange-800))">
           <span class="text-4xl streak-flame">🔥</span>
           <div class="flex-1">
-            <div class="text-xl font-bold font-display">${streak} ${t('dashboard.dayStreak')}</div>
-            <div class="text-sm opacity-90">${motivationText()}</div>
+            <div class="text-xl font-bold font-display text-white">${streak}
+${t('dashboard.dayStreak')}</div>
+            <div class="text-sm text-white">${motivationText()}</div>
           </div>
         </div>
 
@@ -278,7 +279,7 @@
                     <div class="flex items-center gap-2">
                       <span class="text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)] w-28">${window.components.formatTimeRange(ev.start, ev.end)}</span>
                       <span class="text-sm font-medium text-[var(--text-base)] dark:text-[var(--color-cream)]">${ev.label}</span>
-                      <span class="ml-auto text-xs px-2 py-0.5 rounded-md text-white font-medium" style="background:${ev.color}">${t(`eventType.${ev.type}`)}</span>
+                      <span class="ml-auto text-xs px-2 py-0.5 rounded-md text-white font-medium" style="background:color-mix(in srgb, ${ev.color} 62%, #000)">${t(`eventType.${ev.type}`)}</span>
                     </div>
                   </li>`).join('')}
               </ol>`}
@@ -292,7 +293,7 @@
             : `<ul class="space-y-2">
                 ${tasks.map(task => `
                   <li class="flex items-center gap-3 p-2 rounded-lg hover:bg-[var(--bg-muted)] dark:hover:bg-[var(--bg-muted)] transition-colors">
-                    <input type="checkbox" data-task-id="${task.id}"
+                    <input type="checkbox" data-task-id="${task.id}" aria-label="${t('tasks_mark_done')}"
                       class="task-checkbox w-4 h-4 rounded text-[var(--color-primary)] accent-[var(--color-primary)] cursor-pointer" />
                     <span class="flex-1 text-sm text-[var(--text-base)] dark:text-[var(--color-cream)]">${task.title}</span>
                     ${window.components ? window.components.priorityBadge(task.priority) : ''}

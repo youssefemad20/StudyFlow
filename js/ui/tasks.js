@@ -44,7 +44,7 @@
   function getPriorityConfig() {
     return {
       high:   { label: t('high')   || 'High',   color: 'bg-red-100   text-red-700   dark:bg-red-900   dark:text-red-300',   dot: 'bg-red-500'   },
-      medium: { label: t('medium') || 'Medium', color: 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300', dot: 'bg-amber-500' },
+      medium: { label: t('medium') || 'Medium', color: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300', dot: 'bg-amber-500' },
       low:    { label: t('low')    || 'Low',    color: 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200', dot: 'bg-orange-500' },
     };
   }
@@ -63,7 +63,7 @@
     const lang = (window.i18n && i18n.currentLang) || 'en';
     const name = (window.curriculum && window.curriculum.subjectDisplayName(s, lang)) || s.name;
     return `<span class="text-xs px-2 py-0.5 rounded-full font-medium"
-            style="background:color-mix(in srgb, ${s.color} 14%, transparent);color:${s.color}">${name}</span>`;
+            style="background:color-mix(in srgb, ${s.color} 14%, transparent);color:color-mix(in srgb, ${s.color} 58%, #000)">${name}</span>`;
   }
 
   function taskRule(task) {
@@ -175,11 +175,13 @@
       <div class="filter-bar flex flex-wrap gap-3 items-center mb-6 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-2xl">
         <div class="flex gap-1">${dayBtns}</div>
         <select class="border rounded-lg px-3 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600"
+                aria-label="${t('tasks_filter_subject')}"
                 onchange="tasksUI._setFilter('subject', this.value)">
           <option value="" ${!filter.subject ? 'selected' : ''}>${t('allSubjects') || 'All Subjects'}</option>
           ${subjectOptions}
         </select>
         <select class="border rounded-lg px-3 py-1.5 text-sm dark:bg-gray-800 dark:border-gray-600"
+                aria-label="${t('tasks_filter_status')}"
                 onchange="tasksUI._setFilter('status', this.value)">
           <option value="all"     ${filter.status==='all'     ? 'selected':''}>${t('tasks_filter_all') || 'All'}</option>
           <option value="pending" ${filter.status==='pending' ? 'selected':''}>${t('tasks_filter_pending') || 'Pending'}</option>
@@ -201,9 +203,9 @@
     return `
       <div class="task-row flex items-center gap-3 p-3 rounded-xl border border-transparent
                   hover:border-gray-200 dark:hover:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50
-                  transition-all group ${done ? 'opacity-60' : ''}"
+                  transition-all group"
            id="task-${task.id}">
-        <input type="checkbox" ${done ? 'checked' : ''}
+        <input type="checkbox" ${done ? 'checked' : ''} aria-label="${done ? t('tasks_mark_undone') : t('tasks_mark_done')}"
                class="w-5 h-5 rounded accent-indigo-600 cursor-pointer flex-shrink-0"
                onchange="tasksUI._toggleDone('${task.id}', this.checked, '${occDate}')">
         <div class="flex-1 min-w-0 cursor-pointer" onclick="tasksUI._openEditModal('${task.id}', '${occDate}')">
@@ -274,13 +276,13 @@
           <div class="flex justify-between items-center mb-5">
             <h4 class="font-bold text-lg" id="task-modal-title">${t('addTask') || 'Add Task'}</h4>
             <button class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 text-2xl leading-none"
-                    onclick="tasksUI._closeModal()">&times;</button>
+                    aria-label="${t('common.close') || 'Close'}" onclick="tasksUI._closeModal()">&times;</button>
           </div>
           <input type="hidden" id="task-modal-id">
           <div class="space-y-4">
             <!-- Title -->
             <div>
-              <label class="block text-sm font-medium mb-1">${t('title') || 'Title'} <span class="text-red-500">*</span></label>
+              <label for="task-modal-title-input" class="block text-sm font-medium mb-1">${t('title') || 'Title'} <span class="text-red-500">*</span></label>
               <input type="text" id="task-modal-title-input"
                      placeholder="${t('taskTitlePlaceholder') || 'e.g. Finish math homework'}"
                      aria-describedby="task-modal-error"
@@ -289,7 +291,7 @@
             </div>
             <!-- Subject -->
             <div>
-              <label class="block text-sm font-medium mb-1">${t('subject') || 'Subject'}</label>
+              <label for="task-modal-subject" class="block text-sm font-medium mb-1">${t('subject') || 'Subject'}</label>
               <select id="task-modal-subject" class="w-full border rounded-xl px-3 py-2.5 dark:bg-gray-800 dark:border-gray-600">
                 <option value="">${t('noSubject') || '— No subject —'}</option>
                 ${subjectOptions}
@@ -298,7 +300,7 @@
             <!-- Date + Time -->
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-sm font-medium mb-1">${t('date') || 'Date'}</label>
+                <label for="task-modal-date" class="block text-sm font-medium mb-1">${t('date') || 'Date'}</label>
                 <input type="date" id="task-modal-date"
                        class="w-full border rounded-xl px-3 py-2.5 dark:bg-gray-800 dark:border-gray-600">
               </div>
@@ -309,7 +311,7 @@
             </div>
             <!-- Repeat -->
             <div>
-              <label class="block text-sm font-medium mb-1">${t('recurrence')}</label>
+              <label for="task-modal-recurrence" class="block text-sm font-medium mb-1">${t('recurrence')}</label>
               <select id="task-modal-recurrence" class="w-full border rounded-xl px-3 py-2.5 dark:bg-gray-800 dark:border-gray-600">
                 ${['none', 'daily', 'weekly', 'monthly'].map(v => `<option value="${v}">${t('repeat.' + v)}</option>`).join('')}
               </select>
@@ -328,7 +330,7 @@
             </div>
             <!-- Notes -->
             <div>
-              <label class="block text-sm font-medium mb-1">${t('notes') || 'Notes'}</label>
+              <label for="task-modal-notes" class="block text-sm font-medium mb-1">${t('notes') || 'Notes'}</label>
               <textarea id="task-modal-notes" rows="3"
                         placeholder="${t('notesPlaceholder') || 'Optional notes...'}"
                         class="w-full border rounded-xl px-3 py-2.5 dark:bg-gray-800 dark:border-gray-600 resize-none"></textarea>

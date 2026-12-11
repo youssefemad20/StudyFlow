@@ -327,7 +327,7 @@
 
           <!-- Subject Selector -->
           <div class="w-full max-w-xs mb-4">
-            <label class="block text-sm font-medium text-[var(--text-muted)] dark:text-[var(--text-muted)] mb-1">${window.i18n ? i18n.t('pomodoro.subject') : 'Subject'}</label>
+            <label for="pomo-subject" class="block text-sm font-medium text-[var(--text-muted)] dark:text-[var(--text-muted)] mb-1">${window.i18n ? i18n.t('pomodoro.subject') : 'Subject'}</label>
             <select id="pomo-subject" class="w-full border border-[var(--border-color)] dark:border-[var(--border-color)] rounded-lg px-3 py-2 text-sm bg-white dark:bg-[var(--bg-surface)] text-[var(--text-base)] dark:text-[var(--color-cream)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]">
               ${buildSubjectOptions()}
             </select>

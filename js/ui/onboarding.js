@@ -87,7 +87,7 @@
       </div>
       <div class="space-y-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label for="ob-name" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             ${t('onboarding.yourName')} <span class="text-red-500">*</span>
           </label>
           <input id="ob-name" type="text" value="${_data.name}"
@@ -130,7 +130,7 @@
     return `
       <div class="space-y-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label for="ob-stage" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             ${t('curriculum.stage')} <span class="text-red-500">*</span>
           </label>
           <select id="ob-stage"
@@ -144,7 +144,7 @@
           🎓 <strong>البكالوريا المصرية:</strong> الصف الأول سنة تمهيدية موحدة (لم يتم التحديد بعد). يبدأ التخصص واختيار المسار من الصف الثاني الثانوي بين ٤ مسارات (طب وعلوم حياة، هندسة وحاسب، أعمال، آداب وفنون).
         </div>` : ''}
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label for="ob-grade" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             ${t('curriculum.grade')} <span class="text-red-500">*</span>
           </label>
           <select id="ob-grade" ${grades.length ? '' : 'disabled'}
@@ -166,7 +166,7 @@
           </div>
         </div>
         <div id="ob-track-wrap" class="${needsTrack ? '' : 'hidden'}">
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label for="ob-track" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             ${t('curriculum.track')} <span class="text-red-500">*</span>
           </label>
           <select id="ob-track"
@@ -181,7 +181,7 @@
         </div>
         ${electives.length > 0 ? `
         <div id="ob-elective-wrap">
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label for="ob-elective" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             مادة التخصص الاختيارية لهذا المسار <span class="text-red-500">*</span>
           </label>
           <select id="ob-elective"
@@ -199,7 +199,7 @@
           <span class="font-medium text-gray-700 dark:text-gray-300 bg-gray-200 dark:bg-gray-600 px-2 py-0.5 rounded">لم يتم التحديد بعد (سنة تمهيدية عامة)</span>
         </div>` : ''}
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label for="ob-term" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             ${t('curriculum.term')} <span class="text-xs text-gray-400">(${t('curriculum.optional')})</span>
           </label>
           <select id="ob-term"
@@ -321,7 +321,7 @@
       </div>
       <!-- Add subject form -->
       <div class="flex gap-2 mb-4">
-        <input id="new-subject-name" type="text" placeholder="${t('onboarding.subjectName')}"
+        <input id="new-subject-name" type="text" aria-label="${t('onboarding.subjectName')}" placeholder="${t('onboarding.subjectName')}"
           class="flex-1 px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600
                  bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white
                  focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -477,14 +477,14 @@
         <p class="text-sm text-gray-500 dark:text-gray-400">${t('onboarding.lessonsSubtitle')}</p>
       </div>
       <div class="space-y-3 mb-3">
-        <input id="lesson-name" type="text" placeholder="${t('onboarding.lessonName')}"
+        <input id="lesson-name" type="text" aria-label="${t('onboarding.lessonName')}" placeholder="${t('onboarding.lessonName')}"
           class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <select id="lesson-day"
+          <select id="lesson-day" aria-label="${t('onboarding.day') || t('day')}"
             class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
             ${WEEKDAYS.map(d => `<option value="${d}">${t(`days.${d}`)}</option>`).join('')}
           </select>
-          <select id="lesson-recurrence" onchange="onboardingUI._updateRecurrenceDate('lesson')"
+          <select id="lesson-recurrence" aria-label="${t('recurrence')}" onchange="onboardingUI._updateRecurrenceDate('lesson')"
             class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white">
             <option value="weekly">${t('weekly')}</option>
             <option value="biweekly">${t('biweekly')}</option>
@@ -496,8 +496,8 @@
             ${window.components.timePicker('lesson-end', '17:00', { label: t('endTime') })}
           </div>
           <div id="lesson-recurrence-date-wrap" class="hidden col-span-2">
-            <label class="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">${t('firstOccurrence')}</label>
-            <input id="lesson-recurrence-date" type="date" onchange="onboardingUI._setRecurrenceDate('lesson')"
+            <label for="lesson-recurrence-date" class="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">${t('firstOccurrence')}</label>
+            <input id="lesson-recurrence-date" type="date" aria-label="${t('firstOccurrence')}" onchange="onboardingUI._setRecurrenceDate('lesson')"
               class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white" />
           </div>
         </div>
@@ -567,14 +567,14 @@
         <p class="text-sm text-gray-500 dark:text-gray-400">${t('onboarding.hobbiesSubtitle')}</p>
       </div>
       <div class="space-y-3 mb-3">
-        <input id="hobby-name" type="text" placeholder="${t('onboarding.hobbyName')}"
+        <input id="hobby-name" type="text" aria-label="${t('onboarding.hobbyName')}" placeholder="${t('onboarding.hobbyName')}"
           class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <select id="hobby-day"
+          <select id="hobby-day" aria-label="${t('onboarding.day') || t('day')}"
             class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
             ${WEEKDAYS.map(d => `<option value="${d}">${t(`days.${d}`)}</option>`).join('')}
           </select>
-          <select id="hobby-recurrence" onchange="onboardingUI._updateRecurrenceDate('hobby')"
+          <select id="hobby-recurrence" aria-label="${t('recurrence')}" onchange="onboardingUI._updateRecurrenceDate('hobby')"
             class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white">
             <option value="weekly">${t('weekly')}</option>
             <option value="biweekly">${t('biweekly')}</option>
@@ -586,8 +586,8 @@
             ${window.components.timePicker('hobby-end', '19:00', { label: t('endTime') })}
           </div>
           <div id="hobby-recurrence-date-wrap" class="hidden col-span-2">
-            <label class="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">${t('firstOccurrence')}</label>
-            <input id="hobby-recurrence-date" type="date" onchange="onboardingUI._setRecurrenceDate('hobby')"
+            <label for="hobby-recurrence-date" class="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">${t('firstOccurrence')}</label>
+            <input id="hobby-recurrence-date" type="date" aria-label="${t('firstOccurrence')}" onchange="onboardingUI._setRecurrenceDate('hobby')"
               class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white" />
           </div>
         </div>
