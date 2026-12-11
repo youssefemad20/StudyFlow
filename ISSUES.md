@@ -65,5 +65,12 @@ Status of the Stage-2 bug list from `PROJECT_BRIEF.md` and accepted limitations.
 ## Final run (B7-B10)
 
 ### Decisions made
-- ESLint: 0 errors, 0 no-undef, 0 no-unused-vars, 0 no-redeclare, 0 no-use-before-define; 29 no-shadow warnings are noise (inner 	 fallback aliases shadow the module-level 	). No code change required.
+- ESLint: 0 errors, 0 no-undef, 0 no-unused-vars, 0 no-redeclare, 0 no-use-before-define; 29 no-shadow warnings are noise (inner `t` fallback aliases shadow the module-level `t`). No code change required.
 - Native dialogs: all native dialog calls found by scan (8 confirm() + 5 alert()) replaced with the shared accessible modal/toast; zero native alert/confirm/prompt remain.
+
+### Step log
+- Step 1 (ESLint): 0 errors, 29 shadow-only warnings; temp config removed.
+- Step 2 (dialogs): added `showConfirm`; 8 confirm() + 5 alert() replaced; deep-link init-order bug fixed; `confirm-modal` 4/4.
+- Step 3 (AI): 30 s client timeout; friendly localized error mapping; no raw server text; `ai-assistant` 10/10; SW v20.
+- Step 4 (scheduler): `scheduler-b8` 8/8; no bug found.
+- Step 5 (curriculum): exhaustive API sweep of **64/64** valid stage/grade/system/track/term/elective combinations returns non-empty, unique, well-formed subjects (16 elective combinations); 15 onboarding grades verified against `resolveSubjects`; 30 settings stage/grade/system applications verified; onboarding finish persists curriculum. **No wrong/missing subjects and no crashes found.** `curriculum-paths` 4/4.
