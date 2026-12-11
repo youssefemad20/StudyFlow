@@ -398,16 +398,24 @@
     const endpoint = getEndpoint();
     const scheduleContext = getScheduleContext();
 
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        request: userPrompt,
-        schedule: scheduleContext,
-      }),
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    let response;
+    try {
+      response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          request: userPrompt,
+          schedule: scheduleContext,
+        }),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     if (response.status === 429) {
       const err = new Error('RATE_LIMIT_EXCEEDED');
@@ -496,15 +504,15 @@
       state.messages = state.messages.filter(m => m.id !== loadingMsgId);
 
       let errorType = 'general';
-      let errorText = err.message || t('ai.errorGeneral') || 'An error occurred';
+      let errorText = t('ai.errorGeneral') || 'An error occurred. Please try again.';
 
       if (err.message === 'RATE_LIMIT_EXCEEDED' || err.code === 429) {
         errorType = 'rate_limit';
         errorText = t('ai.errorRateLimit') || 'Too many requests right now, please try again in a minute';
-      } else if (err.message === 'INVALID_JSON' || err.message === 'NO_VALID_TASKS') {
+      } else if (['INVALID_JSON', 'NO_VALID_TASKS', 'EMPTY_RESPONSE', 'NO_TASKS_ARRAY'].includes(err.message)) {
         errorType = 'invalid_response';
         errorText = t('ai.errorInvalid') || 'Invalid AI response. Please try again.';
-      } else if (err.name === 'TypeError' || err.message.includes('fetch')) {
+      } else if (err.name === 'AbortError' || err.name === 'TypeError' || err.message.includes('fetch')) {
         errorType = 'network';
         errorText = t('ai.errorNetwork') || 'Network error. Please check your connection.';
       }
