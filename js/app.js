@@ -94,6 +94,10 @@
 
   // ─── App Init Sequence ─────────────────────────────────────────────────────
   function init() {
+    // Capture the deep link BEFORE applyInitialSettings(): changing language
+    // re-renders the current (default = dashboard) page and rewrites the hash,
+    // which would otherwise clobber a bookmarked/refreshed deep link.
+    const initialPage = getInitialPage();
     initServiceWorker();
     registerUIModules();
     // Touch storage once at startup so schema migrations (and their backup)
@@ -113,7 +117,6 @@
     } else {
       // Launch Main App
       setupShell();
-      const initialPage = getInitialPage();
 
       if (window.state && typeof window.state.navigate === 'function') {
         window.state.navigate(initialPage);

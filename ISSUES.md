@@ -66,4 +66,4 @@ Status of the Stage-2 bug list from `PROJECT_BRIEF.md` and accepted limitations.
 
 ### Decisions made
 - ESLint: 0 errors, 0 no-undef, 0 no-unused-vars, 0 no-redeclare, 0 no-use-before-define; 29 no-shadow warnings are noise (inner 	 fallback aliases shadow the module-level 	). No code change required.
-- Native dialogs: all 9 confirm() and 5 alert() calls replaced with the shared accessible modal/toast; zero native alert/confirm/prompt remain.
+- Native dialogs: all native dialog calls found by scan (8 confirm() + 5 alert()) replaced with the shared accessible modal/toast; zero native alert/confirm/prompt remain.

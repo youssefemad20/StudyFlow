@@ -586,8 +586,10 @@
       render();
     };
     if (!repeats || !editingOccurrenceDate) {
-      if (!confirm(t('confirmDeleteTask') || 'Delete this task? This cannot be undone.')) return;
-      finish('all');
+      window.components.showConfirm({
+        title: t('confirmDelete') || 'Delete',
+        message: t('confirmDeleteTask') || 'Delete this task? This cannot be undone.',
+      }).then(ok => { if (ok) finish('all'); });
       return;
     }
     window.components.showScopeDialog({
@@ -653,11 +655,16 @@
   }
 
   function _clearCompleted() {
-    if (!confirm(t('confirmClearCompleted') || 'Remove all completed tasks?')) return;
-    const data = getData();
-    data.tasks = (data.tasks || []).filter(t => !t.done);
-    saveData(data);
-    render();
+    window.components.showConfirm({
+      title: t('confirmClearCompleted') || 'Clear completed',
+      message: t('confirmClearCompleted') || 'Remove all completed tasks?',
+    }).then(ok => {
+      if (!ok) return;
+      const data = getData();
+      data.tasks = (data.tasks || []).filter(t => !t.done);
+      saveData(data);
+      render();
+    });
   }
 
   /* ─── Filter setter ──────────────────────────────────── */

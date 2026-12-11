@@ -506,8 +506,12 @@
       btn.addEventListener('click', () => openEditSubjectModal(btn.dataset.editSubj));
     });
     container.querySelectorAll('[data-del-subj]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (!confirm(t('settings.confirmDeleteSubject'))) return;
+      btn.addEventListener('click', async () => {
+        const ok = await window.components.showConfirm({
+          title: t('confirmDelete') || 'Delete',
+          message: t('settings.confirmDeleteSubject'),
+        });
+        if (!ok) return;
         const subjs = storage.get('subjects').filter(s => s.id !== btn.dataset.delSubj);
         storage.set('subjects', subjs);
         showToast(t('settings.toastSubjectDeleted'), 'success');

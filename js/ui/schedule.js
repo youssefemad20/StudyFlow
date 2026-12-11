@@ -984,8 +984,10 @@
       refreshActiveView();
     };
     if (!repeats || !date) {
-      if (!confirm(t('confirmDelete') || 'Delete school hours?')) return;
-      finish('all');
+      window.components.showConfirm({
+        title: t('confirmDelete') || 'Delete',
+        message: t('confirmDelete') || 'Delete school hours?',
+      }).then(ok => { if (ok) finish('all'); });
       return;
     }
     window.components.showScopeDialog({
@@ -1179,11 +1181,11 @@
     const eventDay   = rule.byDay[0] || dateDayKey(rule.startDate);
 
     if (!start || !end) {
-      alert(t('schedule.enterStartEnd') || t('timeRequired') || 'Please enter start and end times.');
+      window.components.showToast(t('schedule.enterStartEnd') || t('timeRequired') || 'Please enter start and end times.', 'error');
       return;
     }
     if (!Number.isFinite(timeToMinutes(start)) || !Number.isFinite(timeToMinutes(end)) || timeToMinutes(start) >= timeToMinutes(end)) {
-      alert(t('schedule.endTimeAfterStart') || t('invalidTime') || 'End time must be after start time.');
+      window.components.showToast(t('schedule.endTimeAfterStart') || t('invalidTime') || 'End time must be after start time.', 'error');
       return;
     }
     if (rule.freq === 'weekly' && rule.byDay.length === 0) {
@@ -1262,12 +1264,17 @@
 
   function _editLesson(id)   { _pendingEdit = null; _openLessonModal(id); }
   function _deleteLesson(id) {
-    if (!confirm(t('schedule.deleteLessonConfirm') || t('confirmDelete') || 'Delete this lesson?')) return;
-    const data = getData();
-    data.lessons = (data.lessons || []).filter(l => l.id !== id);
-    data.privateLessons = (data.privateLessons || []).filter(l => l.id !== id);
-    window.storage && window.storage.saveAll(data);
-    render();
+    window.components.showConfirm({
+      title: t('confirmDelete') || 'Delete',
+      message: t('schedule.deleteLessonConfirm') || t('confirmDelete') || 'Delete this lesson?',
+    }).then(ok => {
+      if (!ok) return;
+      const data = getData();
+      data.lessons = (data.lessons || []).filter(l => l.id !== id);
+      data.privateLessons = (data.privateLessons || []).filter(l => l.id !== id);
+      window.storage && window.storage.saveAll(data);
+      render();
+    });
   }
 
   function _openHobbyModal(id) {
@@ -1315,10 +1322,10 @@
     const rule  = buildRecurrence('hobby', existing);
     const eventDay = rule.byDay[0] || dateDayKey(rule.startDate);
 
-    if (!name) { alert(t('schedule.hobbyNameRequired') || t('hobbyNameRequired') || 'Hobby name is required.'); return; }
-    if (!start || !end) { alert(t('schedule.enterStartEnd') || t('timeRequired') || 'Please enter start and end times.'); return; }
+    if (!name) { window.components.showToast(t('schedule.hobbyNameRequired') || t('hobbyNameRequired') || 'Hobby name is required.', 'error'); return; }
+    if (!start || !end) { window.components.showToast(t('schedule.enterStartEnd') || t('timeRequired') || 'Please enter start and end times.', 'error'); return; }
     if (!Number.isFinite(timeToMinutes(start)) || !Number.isFinite(timeToMinutes(end)) || timeToMinutes(start) >= timeToMinutes(end)) {
-      alert(t('schedule.endTimeAfterStart') || t('invalidTime') || 'End time must be after start time.');
+      window.components.showToast(t('schedule.endTimeAfterStart') || t('invalidTime') || 'End time must be after start time.', 'error');
       return;
     }
 
@@ -1381,11 +1388,16 @@
 
   function _editHobby(id)   { _pendingEdit = null; _openHobbyModal(id); }
   function _deleteHobby(id) {
-    if (!confirm(t('schedule.deleteHobbyConfirm') || t('confirmDelete') || 'Delete this hobby?')) return;
-    const data = getData();
-    data.hobbies = (data.hobbies || []).filter(h => h.id !== id);
-    window.storage && window.storage.saveAll(data);
-    render();
+    window.components.showConfirm({
+      title: t('confirmDelete') || 'Delete',
+      message: t('schedule.deleteHobbyConfirm') || t('confirmDelete') || 'Delete this hobby?',
+    }).then(ok => {
+      if (!ok) return;
+      const data = getData();
+      data.hobbies = (data.hobbies || []).filter(h => h.id !== id);
+      window.storage && window.storage.saveAll(data);
+      render();
+    });
   }
 
   function findSeries(type, id, data) {
@@ -1409,11 +1421,16 @@
   function _deleteOccurrence(type, id, date) {
     const data = getData();
     if (type === 'study') {
-      if (!confirm(t('confirmDelete') || 'Delete this study session?')) return;
-      data.studySessions = (data.studySessions || []).filter(s => s.id !== id);
-      window.storage && window.storage.saveAll(data);
-      _closeDetail();
-      refreshActiveView();
+      window.components.showConfirm({
+        title: t('confirmDelete') || 'Delete',
+        message: t('confirmDelete') || 'Delete this study session?',
+      }).then(ok => {
+        if (!ok) return;
+        data.studySessions = (data.studySessions || []).filter(s => s.id !== id);
+        window.storage && window.storage.saveAll(data);
+        _closeDetail();
+        refreshActiveView();
+      });
       return;
     }
 
@@ -1436,8 +1453,10 @@
       refreshActiveView();
     };
     if (!repeats || !date) {
-      if (!confirm(t('confirmDelete') || 'Delete?')) return;
-      finish('all');
+      window.components.showConfirm({
+        title: t('confirmDelete') || 'Delete',
+        message: t('confirmDelete') || 'Delete?',
+      }).then(ok => { if (ok) finish('all'); });
       return;
     }
     window.components.showScopeDialog({

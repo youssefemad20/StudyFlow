@@ -305,6 +305,39 @@
     });
   }
 
+  /**
+   * Show an accessible confirm dialog. Resolves to true/false.
+   * Uses the same styling and focus-trap as the scope dialog.
+   */
+  function showConfirm({ title = '', message = '', confirmText = null, cancelText = null, danger = true } = {}) {
+    return new Promise(resolve => {
+      const container = document.getElementById('modal-container');
+      if (!container) { resolve(false); return; }
+      hideModal();
+      const confirmLabel = confirmText || t('confirm') || 'Confirm';
+      const cancelLabel = cancelText || t('cancel') || 'Cancel';
+      container.innerHTML = `
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div id="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message"
+               class="bg-white dark:bg-brown-800 border border-brown-200 dark:border-brown-750 rounded-lg shadow-lg w-full max-w-sm">
+            <div class="p-6">
+              <h2 id="confirm-title" class="text-lg font-bold font-display text-brown-700 dark:text-cream-100 mb-2">${title || ''}</h2>
+              <p id="confirm-message" class="text-sm text-brown-500 dark:text-brown-200 mb-5">${message || ''}</p>
+              <div class="flex gap-3 justify-end">
+                <button type="button" id="confirm-cancel" class="px-4 py-2 rounded-lg border border-brown-200 dark:border-brown-750 text-sm font-medium text-brown-700 dark:text-cream-100 hover:bg-brown-100 dark:hover:bg-brown-750 transition-colors">${cancelLabel}</button>
+                <button type="button" id="confirm-ok" class="px-4 py-2 rounded-lg ${danger ? 'bg-red-600 hover:bg-red-700' : 'bg-primary hover:bg-primary-hover'} text-white text-sm font-semibold transition-colors">${confirmLabel}</button>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      const dialog = document.getElementById('confirm-dialog');
+      const cleanup = setupDialogFocus(dialog, () => finish(false));
+      const finish = value => { cleanup(); hideModal(); resolve(value); };
+      document.getElementById('confirm-ok').addEventListener('click', () => finish(true));
+      document.getElementById('confirm-cancel').addEventListener('click', () => finish(false));
+    });
+  }
+
   function hideModal() {
     // Clear the whole container, not just the overlay: leftover whitespace
     // text nodes keep `#modal-container:empty` from matching, leaving an
@@ -763,6 +796,7 @@
     icon: iconMarkup,
     showToast,
     showModal,
+    showConfirm,
     hideModal,
     showScopeDialog,
     setupDialogFocus,
