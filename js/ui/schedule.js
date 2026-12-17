@@ -20,6 +20,7 @@
 
   /* ─── state ──────────────────────────────────────────── */
   let activeTab      = 'week';   // 'week' | 'today' | 'manage'
+  let weekOffset     = 0;
   let _detailCleanup = null;
   let _pendingEdit   = null;     // { type, id, date } when editing one occurrence
   let currentTimeInterval = null;
@@ -65,6 +66,33 @@
 
   function localDateString(date) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  function getWeekStart(offset = weekOffset) {
+    const date = new Date();
+    date.setHours(12, 0, 0, 0);
+    date.setDate(date.getDate() - ((date.getDay() + 1) % 7) + offset * 7);
+    return date;
+  }
+
+  function renderWeekNavigation() {
+    const start = getWeekStart();
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    const range = `${window.components.formatDate(localDateString(start))} – ${window.components.formatDate(localDateString(end))}`;
+    return `
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <button class="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800"
+                aria-label="${t('stats.prevWeek')}" title="${t('stats.prevWeek')}"
+                onclick="scheduleUI._changeWeek(-1)">‹</button>
+        <button class="text-sm font-semibold text-gray-700 dark:text-gray-200 hover:text-indigo-600"
+                aria-label="${t('today')}" onclick="scheduleUI._changeWeek(0)">
+          ${weekOffset === 0 ? (t('thisWeek') || range) : range}
+        </button>
+        <button class="px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800"
+                aria-label="${t('stats.nextWeek')}" title="${t('stats.nextWeek')}"
+                onclick="scheduleUI._changeWeek(1)">›</button>
+      </div>`;
   }
 
   function recurrenceLabel(item) {
@@ -198,9 +226,15 @@
       if (occursOn(l, dateStr)) {
         const occ = window.state && window.state._occurrenceFor
           ? window.state._occurrenceFor(l, dateStr) : l;
+        const subject = (data.subjects || []).find(item =>
+          item.id === (occ.subjectId || occ.subject) || item.name === occ.subject
+        );
+        const subjectLabel = subject
+          ? ((window.curriculum && window.curriculum.subjectDisplayName(subject, (window.i18n && window.i18n.currentLang) || 'en')) || subject.name)
+          : '';
         events.push({
           type: 'lesson',
-          label: occ.name || occ.subject || 'Lesson',
+          label: occ.name || subjectLabel || occ.subject || t('common.lesson') || 'Lesson',
           start: occ.start,
           end:   occ.end,
           location: occ.location || '',
@@ -256,7 +290,7 @@
       const start = s.start || s.time || '09:00';
       events.push({
         type: 'study',
-        label: s.subject || 'Study',
+        label: s.title || s.subject || 'Study',
         start,
         end: s.end || minutesToTime(timeToMinutes(start) + (s.duration || 60)),
         location: '',
@@ -287,7 +321,8 @@
   /* ─── Week View ──────────────────────────────────────── */
   function renderWeekView(data) {
     const today = new Date();
-    const todayKey = getTodayKey();
+    const todayDate = localDateString(today);
+    const weekStart = getWeekStart();
 
     const timeSlots = [];
     for (let h = HOUR_START; h < HOUR_END; h++) {
@@ -302,12 +337,12 @@
     const bodyRem = (HOUR_END - HOUR_START) * ROW_H;
 
     const columns = DAY_KEYS.map((key, idx) => {
-      const diff = idx - ((today.getDay() + 1) % 7);
-      const d    = new Date(today);
-      d.setDate(today.getDate() + diff);
+      const d = new Date(weekStart);
+      d.setDate(weekStart.getDate() + idx);
       const dateStr = `${d.getDate()}/${d.getMonth()+1}`;
-      const isToday = key === todayKey;
-      const events  = getEventsForDay(key, data, localDateString(d));
+      const dateKey = localDateString(d);
+      const isToday = dateKey === todayDate;
+      const events  = getEventsForDay(key, data, dateKey);
 
       const hourLines = [];
       for (let h = HOUR_START; h <= HOUR_END; h++) {
@@ -478,10 +513,12 @@
       return true;
     });
     const lessonsList = lessonSources.map(l => {
-      const subj = (data.subjects || []).find(s => s.id === l.subject || s.name === l.subject);
+      const subj = (data.subjects || []).find(s =>
+        s.id === (l.subjectId || l.subject) || s.name === l.subject
+      );
       const subjectLabel = subj
         ? ((window.curriculum && window.curriculum.subjectDisplayName(subj, lang)) || subj.name)
-        : (l.subject || l.name);
+        : (l.name || l.subject || t('common.lesson') || 'Lesson');
       return `
       <div class="lesson-row flex items-center gap-2 py-2 border-t border-gray-100 dark:border-gray-700">
         <div class="flex-1 text-sm">
@@ -773,6 +810,7 @@
           </h1>
         </div>
         ${renderTabBar()}
+        ${activeTab === 'week' ? renderWeekNavigation() : ''}
         <div id="schedule-content">
           ${content}
         </div>
@@ -791,6 +829,11 @@
   function _setTab(tab) {
     activeTab = tab;
     if (currentTimeInterval) { clearInterval(currentTimeInterval); currentTimeInterval = null; }
+    render();
+  }
+
+  function _changeWeek(offset) {
+    weekOffset = offset === 0 ? 0 : weekOffset + offset;
     render();
   }
 
@@ -1025,7 +1068,8 @@
         const occ = (scopedDate && window.state && window.state._occurrenceFor)
           ? window.state._occurrenceFor(lesson, scopedDate) : lesson;
         document.getElementById('lesson-id').value         = lesson.id;
-        document.getElementById('lesson-subject').value    = occ.subject || lesson.subject || '';
+        document.getElementById('lesson-subject').value    = occ.subjectId || occ.subject ||
+          lesson.subjectId || lesson.subject || '';
         document.getElementById('lesson-day').value        = lesson.day;
         window.components.setTimePicker('lesson-start', occ.start);
         window.components.setTimePicker('lesson-end', occ.end);
@@ -1635,6 +1679,7 @@
     render,
     renderEventCard,
     _setTab,
+    _changeWeek,
     _updateTimeLine,
     _toggleSchoolDay,
     _setSchoolTime,

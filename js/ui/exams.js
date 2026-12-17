@@ -6,6 +6,7 @@
   'use strict';
 
   let _previewSessions = null;
+  let _isGeneratingPlan = false;
 
   function t(key, vars) {
     if (window.i18n && typeof window.i18n.t === 'function') {
@@ -46,6 +47,23 @@
     if (hour > 23 || minute > 59) return true;
     const now = new Date();
     return hour * 60 + minute <= now.getHours() * 60 + now.getMinutes();
+  }
+
+  function getSessionDuration(session) {
+    const storedDuration = Number(session.durationMinutes);
+    if (Number.isFinite(storedDuration) && storedDuration > 0) return Math.round(storedDuration);
+    const minutes = value => {
+      const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value || '');
+      return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+    };
+    const duration = minutes(session.end) - minutes(session.start);
+    return Number.isFinite(duration) ? Math.max(0, duration) : 0;
+  }
+
+  function isExamsPageActive() {
+    return !window.state ||
+      typeof window.state.getCurrentPage !== 'function' ||
+      window.state.getCurrentPage() === 'exams';
   }
 
   function hasDuplicateExam(exams, candidate, excludeId) {
@@ -286,9 +304,10 @@
 
           <div class="flex flex-wrap items-center gap-2">
             <button id="btn-generate-plan"
-              class="px-4 py-2.5 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all flex items-center gap-2 active:scale-95">
+              class="px-4 py-2.5 rounded-lg bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white font-semibold text-xs sm:text-sm shadow-xs transition-all flex items-center gap-2 active:scale-95 disabled:opacity-60 disabled:cursor-wait"
+              ${_isGeneratingPlan ? 'disabled aria-busy="true"' : ''}>
               <span>⚡</span>
-              <span>${hasGenerated ? t('exams.regeneratePlan') : t('exams.generatePlan')}</span>
+              <span>${_isGeneratingPlan ? t('exams.generatingPlan') : (hasGenerated ? t('exams.regeneratePlan') : t('exams.generatePlan'))}</span>
             </button>
             ${hasGenerated ? `
               <button id="btn-clear-plan"
@@ -374,6 +393,15 @@
         sessionsForDay.forEach(sess => {
           const sub = subjects.find(s => s.id === sess.subjectId) || { name: t('tasks_no_subject'), color: 'var(--color-primary)' };
           const subDisplayName = (window.curriculum && window.curriculum.subjectDisplayName(sub, lang)) || sub.name;
+          const exam = exams.find(item => item.id === sess.examId);
+          const escapeHtml = value => window.components && window.components.escapeHtml
+            ? window.components.escapeHtml(String(value || ''))
+            : String(value || '');
+          const sessionTitle = escapeHtml(sess.title || subDisplayName);
+          const examTitle = escapeHtml(sess.examTitle || (exam && exam.title) || subDisplayName);
+          const examDate = exam ? window.components.formatDate(exam.date) : '';
+          const examTime = exam && exam.time ? window.components.formatTime(exam.time) : '';
+          const duration = getSessionDuration(sess);
           
           // Check for conflicts
           let conflictWarning = '';
@@ -398,10 +426,13 @@
               <div>
                 <div class="flex items-center justify-between gap-1 mb-1">
                   <span class="inline-block w-2.5 h-2.5 rounded-full" style="background-color: ${sub.color}"></span>
-                  <span class="text-xs font-bold text-gray-900 dark:text-white truncate flex-1 ml-1.5">${subDisplayName}</span>
+                  <span class="text-xs font-bold text-gray-900 dark:text-white truncate flex-1 ml-1.5" title="${sessionTitle}">${sessionTitle}</span>
                   <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--color-primary-light)] text-[var(--color-primary)] dark:bg-[var(--bg-muted)] dark:text-[var(--color-cream)] font-mono font-semibold">
-                    25m
+                    ${duration}m
                   </span>
+                </div>
+                <div class="text-[11px] text-gray-500 dark:text-gray-400 mb-1">
+                  ${t('exams.forExam')}: ${examTitle}${examDate ? ` · ${examDate}` : ''}${examTime ? ` · ${examTime}` : ''}
                 </div>
                 <div class="text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)] font-medium">
                   ⏰ ${window.components.formatTimeRange(sess.start, sess.end)}
@@ -545,7 +576,8 @@
   /**
    * Handle Smart Study Plan Generation
    */
-  function handleGenerateStudyPlan() {
+  async function handleGenerateStudyPlan() {
+    if (_isGeneratingPlan) return;
     if (!window.scheduler) {
       if (window.components) window.components.showToast(t('exams.schedulerMissing'), 'error');
       return;
@@ -554,24 +586,38 @@
     const data = (window.storage && window.storage.getAll()) || {};
     const exams = data.exams || [];
 
-    if (exams.length === 0) {
+    const today = localDateString(new Date());
+    if (!exams.some(exam => exam.done !== true && !isPastExam(exam.date, exam.time) && exam.date > today)) {
       if (window.components) {
-        window.components.showToast(t('exams.needExam'), 'warning');
+        window.components.showToast(t('exams.noStudyDaysLeft'), 'warning');
       }
       return;
     }
 
-    const sessions = window.scheduler.generateStudyPlan(exams);
-
-    if (sessions.length === 0) {
-      if (window.components) {
-        window.components.showToast(t('exams.noFreeSlots'), 'warning');
-      }
+    if (!window.aiAssistant || typeof window.aiAssistant.generateExamStudyPlan !== 'function') {
+      if (window.components) window.components.showToast(t('exams.aiUnavailable'), 'error');
       return;
     }
 
-    _previewSessions = sessions;
-    render();
+    _isGeneratingPlan = true;
+    if (isExamsPageActive()) render();
+    try {
+      const result = await window.aiAssistant.generateExamStudyPlan(exams);
+      _previewSessions = result.sessions;
+    } catch (error) {
+      console.error('[exams] AI study plan generation failed', error);
+      if (window.components) {
+        const message = error && error.message === 'NO_VALID_STUDY_SESSIONS'
+          ? t('exams.noValidAiSessions')
+          : error && error.message === 'NO_UPCOMING_EXAMS'
+            ? t('exams.noStudyDaysLeft')
+            : t('exams.aiPlanFailed');
+        window.components.showToast(message, 'error');
+      }
+    } finally {
+      _isGeneratingPlan = false;
+      if (isExamsPageActive()) render();
+    }
   }
 
   /**

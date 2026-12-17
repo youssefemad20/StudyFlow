@@ -54,7 +54,7 @@
       // { id, subjectId, date, time, location, importance, notes }
 
       studySessions: [],
-      // { id, subjectId, date, start, end, pomodoroCount, isGenerated }
+      // { id, subjectId, subject, title, examId, examTitle, date, start, end, durationMinutes, pomodoroCount, isGenerated }
 
       pomodoroLog: [],
       // { id, subjectId, date, duration, completedAt }

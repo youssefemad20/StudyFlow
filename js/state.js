@@ -259,7 +259,7 @@
         items.push({
           ...session,
           type: 'study',
-          label: (() => {
+          label: session.title || (() => {
             const subj = getSubjectById(session.subjectId);
             return subj ? subj.name : 'Study';
           })(),

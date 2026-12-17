@@ -369,23 +369,38 @@
 
     const schoolSchedule = data.schedule || {};
 
-    const lessons = [...(data.lessons || []), ...(data.privateLessons || [])].map(l => {
-      const sub = subjects.find(s => s.id === l.subjectId || s.name === l.subject);
-      return {
-        day: l.day,
-        start: l.start,
-        end: l.end,
-        subject: sub ? sub.name : (l.name || l.subject || 'Lesson'),
-        type: l.type || 'lesson',
-      };
+    const expandCommitments = (items, labelForItem) => items.flatMap(item => {
+      const rule = window.recurrence && window.recurrence.normalizeRecurrence(item);
+      if (rule && rule.freq === 'weekly' && rule.byDay.length) {
+        return rule.byDay.map(day => ({
+          day,
+          start: (rule.timesByDay[day] && rule.timesByDay[day].start) || item.start,
+          end: (rule.timesByDay[day] && rule.timesByDay[day].end) || item.end,
+          ...labelForItem(item),
+        }));
+      }
+      return [{
+        day: item.day || '',
+        date: item.date || (rule && rule.startDate) || '',
+        start: item.start,
+        end: item.end,
+        recurrence: rule ? rule.freq : 'weekly',
+        ...labelForItem(item),
+      }];
     });
 
-    const hobbies = (data.hobbies || []).map(h => ({
-      name: h.name,
-      day: h.day,
-      start: h.start,
-      end: h.end,
-    }));
+    const lessons = expandCommitments(
+      [...(data.lessons || []), ...(data.privateLessons || [])],
+      lesson => {
+        const sub = subjects.find(s => s.id === lesson.subjectId || s.name === lesson.subject);
+        return {
+          subject: sub ? sub.name : (lesson.name || lesson.subject || 'Lesson'),
+          type: lesson.type || 'lesson',
+        };
+      }
+    );
+
+    const hobbies = expandCommitments(data.hobbies || [], hobby => ({ name: hobby.name }));
 
     const upcomingTasks = (data.tasks || [])
       .filter(task => !task.done && task.date >= todayStr)
@@ -406,11 +421,15 @@
       .map(e => {
         const sub = subjects.find(s => s.id === e.subjectId);
         return {
+          id: e.id,
+          title: e.title || '',
+          subjectId: e.subjectId || '',
           subject: sub ? sub.name : 'Exam',
           subjectAr: sub ? (sub.nameAr || sub.name) : 'امتحان',
           date: e.date,
           time: e.time || '',
           importance: e.importance || 'high',
+          notes: e.notes || '',
         };
       });
 
@@ -608,6 +627,7 @@
           start_time: startTime,
           duration_minutes: duration,
           subject: String(item.subject || '').trim(),
+          examId: String(item.exam_id || item.examId || '').trim(),
         });
       }
     }
@@ -713,6 +733,131 @@
       rawText: data.rawText || (typeof data === 'string' ? data : JSON.stringify(data)),
       model: data.model || '',
     };
+  }
+
+  async function generateExamStudyPlan(exams) {
+    const data = (window.storage && window.storage.getAll()) || {};
+    const today = toDateStr(new Date());
+    const upcomingExams = (exams || []).filter(exam =>
+      exam && exam.done !== true && isValidDate(exam.date) && exam.date > today
+    );
+    if (!upcomingExams.length) throw new Error('NO_UPCOMING_EXAMS');
+
+    const subjects = data.subjects || [];
+    const examDetails = upcomingExams.map(exam => {
+      const subject = subjects.find(item => item.id === exam.subjectId);
+      return {
+        id: exam.id,
+        title: exam.title || '',
+        subject: subject ? getSubjectName(subject) : (exam.subject || exam.title || 'Exam'),
+        subjectAr: subject ? (subject.nameAr || subject.name) : (exam.subject || exam.title || 'امتحان'),
+        date: exam.date,
+        time: exam.time || '',
+        importance: exam.importance || 2,
+        notes: exam.notes || '',
+      };
+    });
+    const planLanguage = getLang() === 'ar' ? 'Arabic' : 'English';
+
+    const prompt = [
+      'Create a personalized study plan using ONLY the upcoming exams listed below and the schedule context.',
+      'Return only JSON in this shape: {"tasks":[{"title":"specific revision activity","day":"YYYY-MM-DD","start_time":"HH:MM","duration_minutes":45,"subject":"exact exam subject","exam_id":"exact exam id"}],"exams":[]}.',
+      'Each task must be a concrete revision or practice session for one listed exam. Set subject and exam_id exactly from that exam.',
+      `Write session titles in ${planLanguage} and use the exact subject spelling provided for that language.`,
+      'Schedule sessions only on dates from today up to, but not including, that exam date. Respect the exam subject, title, date, time, importance, and notes.',
+      'Avoid school, lessons, hobbies, existing tasks, and existing study sessions. Do not schedule more than 3 sessions per day; leave breaks and free time. Use 25–60 minute sessions and do not invent exams.',
+      `Upcoming exams: ${JSON.stringify(examDetails)}`,
+    ].join('\n');
+
+    const result = await callAIProxy(prompt);
+    const parsed = cleanAndParseAIJson(result.rawText);
+    const sessions = [];
+    const countsByDay = new Map();
+    const plannedByDay = new Map();
+
+    for (const task of parsed.tasks) {
+      const matchesSubject = item => {
+        const subject = subjects.find(candidate => candidate.id === item.subjectId);
+        const aliases = [
+          subject && getSubjectName(subject),
+          subject && subject.name,
+          subject && subject.nameAr,
+          item.subject,
+          item.title,
+        ].filter(Boolean);
+        return aliases.some(alias => normalizeAIText(alias) === normalizeAIText(task.subject));
+      };
+      const examById = upcomingExams.find(item => item.id === task.examId);
+      const exam = examById
+        ? (task.day < examById.date && matchesSubject(examById) ? examById : null)
+        : upcomingExams
+          .filter(item => task.day < item.date)
+          .sort((a, b) => a.date.localeCompare(b.date))
+          .find(matchesSubject);
+      if (!exam || task.day < today) continue;
+
+      const duration = Number(task.duration_minutes);
+      const startMinutes = toMinutes(task.start_time);
+      const endMinutes = startMinutes + duration;
+      if (!Number.isInteger(duration) || duration < 25 || duration > 90 ||
+          !Number.isFinite(startMinutes) || startMinutes < 0 || endMinutes > 24 * 60) continue;
+
+      const dayCount = countsByDay.get(task.day) || 0;
+      if (dayCount >= 3) continue;
+
+      const daySessions = plannedByDay.get(task.day) || [];
+      if (daySessions.some(session => startMinutes < session.end && endMinutes > session.start)) continue;
+
+      if (window.scheduler && typeof window.scheduler.checkConflict === 'function') {
+        const conflict = window.scheduler.checkConflict(
+          { day: task.day, start: task.start_time, end: fromMinutes(endMinutes) },
+          null,
+          false
+        );
+        if (conflict && conflict.conflict) continue;
+      }
+
+      const overlapsTask = (data.tasks || []).some(existing => {
+        const repeats = window.recurrence &&
+          window.recurrence.normalizeRecurrence(existing).freq !== 'none' &&
+          window.state && window.state._occursOn &&
+          window.state._occursOn(existing, task.day);
+        if (existing.done || (existing.date !== task.day && !repeats) || !existing.time) return false;
+        const existingStart = toMinutes(existing.time);
+        const existingEnd = existingStart + (Number(existing.duration || existing.duration_minutes) || 30);
+        return startMinutes < existingEnd && endMinutes > existingStart;
+      });
+      const overlapsExam = (data.exams || []).some(existing => {
+        if (existing.date !== task.day) return false;
+        if (!existing.time) return true;
+        const existingStart = toMinutes(existing.time);
+        return startMinutes < existingStart + 90 && endMinutes > existingStart;
+      });
+      if (overlapsTask || overlapsExam) continue;
+
+      const subject = subjects.find(item => item.id === exam.subjectId);
+      const subjectName = subject ? getSubjectName(subject) : (exam.subject || exam.title || task.subject);
+      sessions.push({
+        id: uid('study_'),
+        subjectId: exam.subjectId || '',
+        subject: subjectName,
+        title: task.title,
+        examId: exam.id,
+        examTitle: exam.title || subjectName,
+        date: task.day,
+        start: task.start_time,
+        end: fromMinutes(endMinutes),
+        durationMinutes: duration,
+        pomodoroCount: Math.max(1, Math.ceil(duration / 25)),
+        isGenerated: true,
+      });
+      countsByDay.set(task.day, dayCount + 1);
+      daySessions.push({ start: startMinutes, end: endMinutes });
+      plannedByDay.set(task.day, daySessions);
+    }
+
+    if (!sessions.length) throw new Error('NO_VALID_STUDY_SESSIONS');
+    return { sessions, model: result.model };
   }
 
   // ─── Process User Message ───────────────────────────────────────────────────
@@ -1846,5 +1991,6 @@
     cancelPreview,
     clearHistory,
     state,
+    generateExamStudyPlan,
   };
 })();
