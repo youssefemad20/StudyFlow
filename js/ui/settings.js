@@ -89,7 +89,7 @@
     if (!mc) return;
 
     mc.innerHTML = `
-      <div class="fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4" id="edit-subj-overlay">
+      <div class="fixed inset-0 bg-black/50 z-[900] flex items-center justify-center p-4" id="edit-subj-overlay">
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 w-full max-w-sm">
           <h3 class="text-lg font-bold text-gray-800 dark:text-gray-100 mb-4">${t('settings_edit_subject')}</h3>
           <label class="block text-sm font-medium text-gray-600 dark:text-gray-300 mb-1">${t('settings_subject_name')}</label>
@@ -461,7 +461,7 @@
           <p class="text-xs text-gray-400 dark:text-gray-500">${t('settings.dataHint')}</p>
         </div>
       </div>
-      <div id="settings-reset-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="settings-reset-title">
+      <div id="settings-reset-modal" class="fixed inset-0 z-[900] hidden items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="settings-reset-title">
         <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-900">
           <h2 id="settings-reset-title" class="mb-2 text-lg font-bold text-gray-900 dark:text-gray-100">${t('settings_reset_confirm')}</h2>
           <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">${t('settings.resetPrompt')}</p>

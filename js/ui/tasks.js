@@ -76,6 +76,25 @@
     return taskRule(task).freq !== 'none';
   }
 
+  function taskRecurrenceLabel(task) {
+    const rule = taskRule(task);
+    const unitKeys = {
+      daily: 'repeat.everyNDays',
+      weekly: 'repeat.everyNWeeks',
+      monthly: 'repeat.everyNMonths',
+      yearly: 'repeat.everyNYears',
+    };
+    let label = rule.interval > 1
+      ? t(unitKeys[rule.freq], { n: rule.interval })
+      : t('repeat.' + rule.freq);
+    if (rule.freq === 'weekly' && rule.byDay.length) {
+      label += ` · ${rule.byDay.map(day => t('day_' + day)).join(', ')}`;
+    }
+    if (rule.end.type === 'until' && rule.end.until) label += ` · ${rule.end.until}`;
+    if (rule.end.type === 'count') label += ` · ${t('repeat.countTimes', { n: rule.end.count })}`;
+    return label;
+  }
+
   function addDays(dateStr, days) {
     const [y, m, d] = dateStr.split('-').map(Number);
     const dt = new Date(y, m - 1, d + days);
@@ -198,7 +217,7 @@
     const badge     = priorityBadge(task.priority || 'low');
     const pill      = subjectPill(task.subjectId || task.subject, subjects);
     const timeLabel = task.time ? `<span class="text-xs text-gray-400 dark:text-gray-500">🕐 ${window.components.formatTime(task.time)}</span>` : '';
-    const repeatLabel = isRecurringTask(task) ? `<span class="text-xs text-gray-400 dark:text-gray-500" title="${t('recurrence')}">🔁 ${t('repeat.' + taskRule(task).freq)}</span>` : '';
+    const repeatLabel = isRecurringTask(task) ? `<span class="text-xs text-gray-400 dark:text-gray-500" title="${t('recurrence')}">🔁 ${taskRecurrenceLabel(task)}</span>` : '';
 
     return `
       <div class="task-row flex items-center gap-3 p-3 rounded-xl border border-transparent
@@ -269,9 +288,10 @@
       const name = (window.curriculum && window.curriculum.subjectDisplayName(s, lang)) || s.name;
       return `<option value="${s.id}">${name}</option>`;
     }).join('');
+    const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
     return `
-      <div id="task-modal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+      <div id="task-modal" role="dialog" aria-modal="true" aria-labelledby="task-modal-title" class="fixed inset-0 bg-black/50 z-[900] hidden items-center justify-center p-4">
         <div class="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
           <div class="flex justify-between items-center mb-5">
             <h4 class="font-bold text-lg" id="task-modal-title">${t('addTask') || 'Add Task'}</h4>
@@ -301,7 +321,7 @@
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label for="task-modal-date" class="block text-sm font-medium mb-1">${t('date') || 'Date'}</label>
-                <input type="date" id="task-modal-date"
+                <input type="date" id="task-modal-date" onchange="tasksUI._updateRecurrenceFields()"
                        class="w-full border rounded-xl px-3 py-2.5 dark:bg-gray-800 dark:border-gray-600">
               </div>
               <div>
@@ -312,20 +332,62 @@
             <!-- Repeat -->
             <div>
               <label for="task-modal-recurrence" class="block text-sm font-medium mb-1">${t('recurrence')}</label>
-              <select id="task-modal-recurrence" class="w-full border rounded-xl px-3 py-2.5 dark:bg-gray-800 dark:border-gray-600">
-                ${['none', 'daily', 'weekly', 'monthly'].map(v => `<option value="${v}">${t('repeat.' + v)}</option>`).join('')}
+              <select id="task-modal-recurrence" onchange="tasksUI._updateRecurrenceFields()" class="w-full border rounded-xl px-3 py-2.5 dark:bg-gray-800 dark:border-gray-600">
+                ${['none', 'daily', 'weekly', 'monthly', 'yearly', 'custom'].map(v => `<option value="${v}">${t('repeat.' + v)}</option>`).join('')}
               </select>
+              <div id="task-modal-custom-recurrence" class="hidden mt-3 space-y-3 rounded-xl border border-gray-200 dark:border-gray-700 p-3">
+                <div class="grid grid-cols-2 gap-3">
+                  <label class="text-sm">
+                    <span class="block mb-1">${t('repeat.frequency')}</span>
+                    <select id="task-modal-custom-frequency" onchange="tasksUI._updateRecurrenceFields()" class="w-full border rounded-lg px-2 py-2 dark:bg-gray-800 dark:border-gray-600">
+                      ${['daily', 'weekly', 'monthly', 'yearly'].map(v => `<option value="${v}">${t('repeat.' + v)}</option>`).join('')}
+                    </select>
+                  </label>
+                  <label class="text-sm">
+                    <span class="block mb-1">${t('repeat.interval')}</span>
+                    <span class="flex items-center gap-2">
+                      <input type="number" id="task-modal-interval" min="1" value="1" class="w-20 border rounded-lg px-2 py-2 dark:bg-gray-800 dark:border-gray-600">
+                      <span id="task-modal-interval-unit" class="text-gray-500 dark:text-gray-400">${t('repeat.unitWeeks')}</span>
+                    </span>
+                  </label>
+                </div>
+                <fieldset id="task-modal-weekdays" class="hidden">
+                  <legend class="text-sm font-medium mb-2">${t('repeat.weekdays')}</legend>
+                  <div class="flex flex-wrap gap-2">
+                    ${weekdays.map(day => `
+                      <label class="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-xs cursor-pointer">
+                        <input type="checkbox" data-task-repeat-day value="${day}" class="accent-indigo-600">
+                        <span>${t('day_' + day)}</span>
+                      </label>`).join('')}
+                  </div>
+                </fieldset>
+                <div>
+                  <label for="task-modal-end-type" class="block text-sm font-medium mb-1">${t('repeat.end')}</label>
+                  <select id="task-modal-end-type" onchange="tasksUI._updateRecurrenceFields()" class="w-full border rounded-lg px-2 py-2 dark:bg-gray-800 dark:border-gray-600">
+                    <option value="never">${t('repeat.forever')}</option>
+                    <option value="until">${t('repeat.until')}</option>
+                    <option value="count">${t('repeat.count')}</option>
+                  </select>
+                  <input type="date" id="task-modal-end-until" aria-label="${t('repeat.until')}" class="hidden mt-2 w-full border rounded-lg px-2 py-2 dark:bg-gray-800 dark:border-gray-600">
+                  <input type="number" id="task-modal-end-count" min="1" value="10" aria-label="${t('repeat.countTimes', { n: 10 })}" class="hidden mt-2 w-24 border rounded-lg px-2 py-2 dark:bg-gray-800 dark:border-gray-600">
+                </div>
+              </div>
             </div>
             <!-- Priority -->
             <div>
               <label class="block text-sm font-medium mb-2">${t('priority') || 'Priority'}</label>
               <div class="flex gap-2" id="task-modal-priority-btns">
-                ${['low','medium','high'].map(p => `
-                  <button class="flex-1 py-2 rounded-xl border-2 font-medium text-sm transition-all
+                ${['low','medium','high'].map(p => {
+                  const dotColor = { low: 'bg-emerald-500', medium: 'bg-amber-500', high: 'bg-red-500' }[p];
+                  const label = { low: (t('low') || 'Low'), medium: (t('medium') || 'Medium'), high: (t('high') || 'High') }[p];
+                  return `
+                  <button class="flex-1 py-2 rounded-xl border-2 font-medium text-sm transition-all flex items-center justify-center gap-1.5
                                  priority-btn" data-priority="${p}"
                           onclick="tasksUI._selectPriority('${p}')">
-                    ${{ low: '🟢 ' + (t('low') || 'Low'), medium: '🟡 ' + (t('medium') || 'Medium'), high: '🔴 ' + (t('high') || 'High') }[p]}
-                  </button>`).join('')}
+                    <span class="w-2.5 h-2.5 rounded-full ${dotColor} inline-block flex-shrink-0"></span>
+                    <span>${label}</span>
+                  </button>`;
+                }).join('')}
               </div>
             </div>
             <!-- Notes -->
@@ -375,7 +437,7 @@
           </div>
           <div class="flex items-center gap-2">
             <button class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-primary to-accent hover:from-primary-hover hover:to-accent-hover text-white text-xs sm:text-sm font-bold shadow-sm flex items-center gap-1.5 transition-all"
-                    onclick="if(window.aiAssistant) window.aiAssistant.open()">
+                    onclick="if(window.state) window.state.navigate('ai'); else if(window.aiAssistant) window.aiAssistant.open();">
               <span>✨</span> ${t('ai.title') || 'المساعد الذكي'}
             </button>
             <button class="btn-primary flex items-center gap-2"
@@ -454,6 +516,13 @@
     window.components.setTimePicker('task-modal-time', '');
     document.getElementById('task-modal-notes').value        = '';
     document.getElementById('task-modal-recurrence').value   = 'none';
+    document.getElementById('task-modal-custom-frequency').value = 'weekly';
+    document.getElementById('task-modal-interval').value = '1';
+    document.getElementById('task-modal-end-type').value = 'never';
+    document.getElementById('task-modal-end-until').value = '';
+    document.getElementById('task-modal-end-count').value = '10';
+    document.querySelectorAll('#task-modal-weekdays [data-task-repeat-day]').forEach(input => { input.checked = false; });
+    _updateRecurrenceFields();
     document.getElementById('task-modal-delete-btn').classList.add('hidden');
     document.getElementById('task-modal-error')?.classList.add('hidden');
     document.getElementById('task-modal-title-input').classList.remove('border-red-500');
@@ -480,7 +549,18 @@
     window.components.setTimePicker('task-modal-time', task.time || '');
     document.getElementById('task-modal-notes').value                = task.notes || '';
     const taskRule = window.recurrence ? window.recurrence.normalizeRecurrence(task) : null;
-    document.getElementById('task-modal-recurrence').value           = taskRule && ['none','daily','weekly','monthly'].includes(taskRule.freq) ? taskRule.freq : 'none';
+    const customRule = taskRule && (taskRule.interval > 1 || taskRule.end.type !== 'never' ||
+      taskRule.byDay.length > 1 || taskRule.monthDay || taskRule.nth);
+    document.getElementById('task-modal-recurrence').value = customRule ? 'custom' : (taskRule ? taskRule.freq : 'none');
+    document.getElementById('task-modal-custom-frequency').value = taskRule && taskRule.freq !== 'none' ? taskRule.freq : 'weekly';
+    document.getElementById('task-modal-interval').value = taskRule ? taskRule.interval : 1;
+    document.getElementById('task-modal-end-type').value = taskRule ? taskRule.end.type : 'never';
+    document.getElementById('task-modal-end-until').value = taskRule && taskRule.end.until ? taskRule.end.until : '';
+    document.getElementById('task-modal-end-count').value = taskRule && taskRule.end.count ? taskRule.end.count : 10;
+    document.querySelectorAll('#task-modal-weekdays [data-task-repeat-day]').forEach(input => {
+      input.checked = Boolean(taskRule && taskRule.byDay.includes(input.value));
+    });
+    _updateRecurrenceFields();
     document.getElementById('task-modal-delete-btn').classList.remove('hidden');
     document.getElementById('task-modal-error')?.classList.add('hidden');
     document.getElementById('task-modal-title-input').classList.remove('border-red-500');
@@ -506,18 +586,33 @@
     const time    = document.getElementById('task-modal-time').value;
     const notes   = document.getElementById('task-modal-notes').value.trim();
     const priority = selectedPriority;
-    const repeat  = document.getElementById('task-modal-recurrence').value;
+    const repeatSelection = document.getElementById('task-modal-recurrence').value;
     const data    = getData();
     const existing = editingTaskId ? (data.tasks || []).find(t => t.id === editingTaskId) : null;
     const oldRule = existing && window.recurrence ? window.recurrence.normalizeRecurrence(existing) : null;
+    const repeat = repeatSelection === 'custom'
+      ? document.getElementById('task-modal-custom-frequency').value
+      : repeatSelection;
+    const endType = repeatSelection === 'custom' ? document.getElementById('task-modal-end-type').value : 'never';
+    const startDate = date || todayStr();
+    const end = { type: endType };
+    if (endType === 'until') end.until = document.getElementById('task-modal-end-until').value || startDate;
+    if (endType === 'count') end.count = Math.max(1, parseInt(document.getElementById('task-modal-end-count').value, 10) || 1);
+    let byDay = [];
+    if (repeat === 'weekly') {
+      byDay = repeatSelection === 'custom'
+        ? Array.from(document.querySelectorAll('#task-modal-weekdays [data-task-repeat-day]:checked')).map(input => input.value)
+        : [new Date(`${startDate}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase()];
+      if (!byDay.length) byDay = [new Date(`${startDate}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase()];
+    }
     const recurrence = {
       freq: repeat,
-      interval: 1,
-      byDay: [],
-      end: { type: 'never' },
+      interval: repeatSelection === 'custom' ? Math.max(1, parseInt(document.getElementById('task-modal-interval').value, 10) || 1) : 1,
+      byDay,
+      end,
       exceptions: (oldRule && oldRule.exceptions) || [],
       overrides: (oldRule && oldRule.overrides) || {},
-      startDate: date
+      startDate
     };
 
     if (!title) {
@@ -571,6 +666,30 @@
       return;
     }
     apply('all');
+  }
+
+  function _updateRecurrenceFields() {
+    const recurrence = document.getElementById('task-modal-recurrence');
+    const customPanel = document.getElementById('task-modal-custom-recurrence');
+    if (!recurrence || !customPanel) return;
+    const custom = recurrence.value === 'custom';
+    customPanel.classList.toggle('hidden', !custom);
+    if (!custom) return;
+
+    const frequency = document.getElementById('task-modal-custom-frequency').value;
+    const units = {
+      daily: 'repeat.unitDays',
+      weekly: 'repeat.unitWeeks',
+      monthly: 'repeat.unitMonths',
+      yearly: 'repeat.unitYears',
+    };
+    document.getElementById('task-modal-interval-unit').textContent = t(units[frequency]) || '';
+    document.getElementById('task-modal-weekdays').classList.toggle('hidden', frequency !== 'weekly');
+    const endType = document.getElementById('task-modal-end-type').value;
+    const until = document.getElementById('task-modal-end-until');
+    until.classList.toggle('hidden', endType !== 'until');
+    document.getElementById('task-modal-end-count').classList.toggle('hidden', endType !== 'count');
+    until.min = document.getElementById('task-modal-date').value || todayStr();
   }
 
   /* ─── Delete task ────────────────────────────────────── */
@@ -682,6 +801,7 @@
     _openEditModal,
     _closeModal,
     _saveTask,
+    _updateRecurrenceFields,
     _deleteTask,
     _toggleDone,
     _markAllTodayDone,

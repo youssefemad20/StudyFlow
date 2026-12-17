@@ -41,6 +41,51 @@
     return ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'][date.getDay()];
   }
 
+  function localDateString(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  function weekdayPicker(type) {
+    return `
+      <div id="${type}-weekday-picker" class="flex flex-wrap gap-2" role="group" aria-label="${t('onboarding.chooseDays')}">
+        ${WEEKDAYS.map((day, index) => `
+          <button type="button" data-day="${day}" aria-pressed="${index === 0}"
+            aria-label="${t(`days.${day}`)}" title="${t(`days.${day}`)}"
+            class="w-10 h-10 rounded-full border inline-flex items-center justify-center text-xs font-semibold transition-colors
+              ${index === 0 ? 'bg-primary text-white border-primary' : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300'}"
+            onclick="onboardingUI._toggleWeekday('${type}', '${day}')">${t(`days.short.${day}`)}</button>
+        `).join('')}
+      </div>`;
+  }
+
+  function weekdayTimeRows(type, start, end) {
+    return WEEKDAYS.map((day, index) => `
+      <div id="${type}-day-row-${day}" class="${index === 0 ? '' : 'hidden'} rounded-xl border border-gray-200 dark:border-gray-700 p-3">
+        <div class="font-semibold text-sm mb-2">${t(`days.${day}`)}</div>
+        <div class="grid grid-cols-2 gap-2">
+          ${window.components.timePicker(`ob-${type}-start-${day}`, start, { label: `${t('startTime')} – ${t(`days.${day}`)}` })}
+          ${window.components.timePicker(`ob-${type}-end-${day}`, end, { label: `${t('endTime')} – ${t(`days.${day}`)}` })}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function recurringItemSummary(item) {
+    const rule = window.recurrence ? window.recurrence.normalizeRecurrence(item) : null;
+    if (!rule) return `${t(`days.${item.day}`)} · ${window.components.formatTimeRange(item.start, item.end)}`;
+    if (rule.freq === 'none') {
+      return `${t('once')} · ${window.components.formatDate(item.date || rule.startDate)} · ${window.components.formatTimeRange(item.start, item.end)}`;
+    }
+    const frequency = rule.interval > 1
+      ? t('repeat.everyNWeeks', { n: rule.interval })
+      : t('weekly');
+    const days = rule.byDay.map(day => {
+      const times = rule.timesByDay[day] || {};
+      return `${t(`days.${day}`)} ${window.components.formatTimeRange(times.start || item.start, times.end || item.end)}`;
+    });
+    return `${frequency} · ${days.join(' · ')}`;
+  }
+
   /* ─── Progress bar ─── */
   function progressBar() {
     const pct = Math.round((_step / (TOTAL_STEPS - 1)) * 100);
@@ -465,7 +510,7 @@
     const safeName = window.components && window.components.escapeHtml ? window.components.escapeHtml(l.name) : l.name;
     return `
       <div class="flex items-center gap-2 p-2.5 bg-gray-50 dark:bg-gray-700/50 rounded-xl" data-id="${l.id}">
-        <span class="flex-1 text-sm">${safeName} · ${t(`days.${l.day}`)} · ${window.components.formatTimeRange(l.start, l.end)} · ${t(l.recurrence || 'weekly')}${l.recurrence === 'biweekly' ? ` (${l.startDate})` : l.recurrence === 'once' ? ` (${l.date})` : ''}</span>
+        <span class="flex-1 text-sm">${safeName} · ${recurringItemSummary(l)}</span>
         <button class="remove-lesson text-gray-400 hover:text-red-500 text-lg leading-none" data-id="${l.id}">×</button>
       </div>`;
   }
@@ -480,26 +525,28 @@
         <input id="lesson-name" type="text" aria-label="${t('onboarding.lessonName')}" placeholder="${t('onboarding.lessonName')}"
           class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <select id="lesson-day" aria-label="${t('onboarding.day') || t('day')}"
-            class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            ${WEEKDAYS.map(d => `<option value="${d}">${t(`days.${d}`)}</option>`).join('')}
-          </select>
           <select id="lesson-recurrence" aria-label="${t('recurrence')}" onchange="onboardingUI._updateRecurrenceDate('lesson')"
             class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white">
             <option value="weekly">${t('weekly')}</option>
             <option value="biweekly">${t('biweekly')}</option>
             <option value="once">${t('once')}</option>
           </select>
-          <div class="flex items-center gap-1 w-full">
+          <div id="lesson-single-time-wrap" class="hidden grid grid-cols-2 gap-2">
             ${window.components.timePicker('lesson-start', '16:00', { label: t('startTime') })}
-            <span class="text-xs text-gray-400 shrink-0">–</span>
             ${window.components.timePicker('lesson-end', '17:00', { label: t('endTime') })}
           </div>
-          <div id="lesson-recurrence-date-wrap" class="hidden col-span-2">
+          <div id="lesson-recurrence-date-wrap" class="hidden">
             <label for="lesson-recurrence-date" class="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">${t('firstOccurrence')}</label>
-            <input id="lesson-recurrence-date" type="date" aria-label="${t('firstOccurrence')}" onchange="onboardingUI._setRecurrenceDate('lesson')"
+            <input id="lesson-recurrence-date" type="date" aria-label="${t('firstOccurrence')}"
               class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white" />
           </div>
+        </div>
+        <div id="lesson-weekday-wrap">
+          <p class="text-xs font-medium text-gray-600 dark:text-gray-300 mb-2">${t('onboarding.chooseDays')}</p>
+          ${weekdayPicker('lesson')}
+        </div>
+        <div id="lesson-day-times" class="space-y-2">
+          ${weekdayTimeRows('lesson', '16:00', '17:00')}
         </div>
       </div>
       <button id="add-lesson-btn"
@@ -515,21 +562,10 @@
   function bindPrivateLessons() {
     document.getElementById('add-lesson-btn').addEventListener('click', () => {
       const name  = document.getElementById('lesson-name').value.trim();
-      const day   = document.getElementById('lesson-day').value;
-      const start = document.getElementById('lesson-start').value;
-      const end   = document.getElementById('lesson-end').value;
-      const recurrence = document.getElementById('lesson-recurrence').value;
-      const recurrenceDate = document.getElementById('lesson-recurrence-date').value;
       if (!name) return;
-      if (recurrence !== 'weekly' && !recurrenceDate) {
-        window.components && window.components.showToast(t('recurrenceDateRequired'), 'warning');
-        return;
-      }
-      _data.privateLessons.push({
-        id: uid(), name, day: recurrence === 'weekly' ? day : dayForDate(recurrenceDate), start, end, recurrence,
-        startDate: recurrence === 'biweekly' ? recurrenceDate : undefined,
-        date: recurrence === 'once' ? recurrenceDate : undefined,
-      });
+      const schedule = collectOnboardingSchedule('lesson');
+      if (!schedule) return;
+      _data.privateLessons.push({ id: uid(), name, ...schedule });
       refreshLessonList();
       document.getElementById('lesson-name').value = '';
     });
@@ -555,7 +591,7 @@
     const safeName = window.components && window.components.escapeHtml ? window.components.escapeHtml(h.name) : h.name;
     return `
       <div class="flex items-center gap-2 p-2.5 bg-gray-50 dark:bg-gray-700/50 rounded-xl" data-id="${h.id}">
-        <span class="flex-1 text-sm">${safeName} · ${t(`days.${h.day}`)} · ${window.components.formatTimeRange(h.start, h.end)} · ${t(h.recurrence || 'weekly')}${h.recurrence === 'biweekly' ? ` (${h.startDate})` : h.recurrence === 'once' ? ` (${h.date})` : ''}</span>
+        <span class="flex-1 text-sm">${safeName} · ${recurringItemSummary(h)}</span>
         <button class="remove-hobby text-gray-400 hover:text-red-500 text-lg leading-none" data-id="${h.id}">×</button>
       </div>`;
   }
@@ -570,26 +606,28 @@
         <input id="hobby-name" type="text" aria-label="${t('onboarding.hobbyName')}" placeholder="${t('onboarding.hobbyName')}"
           class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <select id="hobby-day" aria-label="${t('onboarding.day') || t('day')}"
-            class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            ${WEEKDAYS.map(d => `<option value="${d}">${t(`days.${d}`)}</option>`).join('')}
-          </select>
           <select id="hobby-recurrence" aria-label="${t('recurrence')}" onchange="onboardingUI._updateRecurrenceDate('hobby')"
             class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white">
             <option value="weekly">${t('weekly')}</option>
             <option value="biweekly">${t('biweekly')}</option>
             <option value="once">${t('once')}</option>
           </select>
-          <div class="flex items-center gap-1 w-full">
+          <div id="hobby-single-time-wrap" class="hidden grid grid-cols-2 gap-2">
             ${window.components.timePicker('hobby-start', '18:00', { label: t('startTime') })}
-            <span class="text-xs text-gray-400 shrink-0">–</span>
             ${window.components.timePicker('hobby-end', '19:00', { label: t('endTime') })}
           </div>
-          <div id="hobby-recurrence-date-wrap" class="hidden col-span-2">
+          <div id="hobby-recurrence-date-wrap" class="hidden">
             <label for="hobby-recurrence-date" class="block text-xs font-medium text-gray-600 dark:text-gray-300 mb-1">${t('firstOccurrence')}</label>
-            <input id="hobby-recurrence-date" type="date" aria-label="${t('firstOccurrence')}" onchange="onboardingUI._setRecurrenceDate('hobby')"
+            <input id="hobby-recurrence-date" type="date" aria-label="${t('firstOccurrence')}"
               class="w-full px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm text-gray-900 dark:text-white" />
           </div>
+        </div>
+        <div id="hobby-weekday-wrap">
+          <p class="text-xs font-medium text-gray-600 dark:text-gray-300 mb-2">${t('onboarding.chooseDays')}</p>
+          ${weekdayPicker('hobby')}
+        </div>
+        <div id="hobby-day-times" class="space-y-2">
+          ${weekdayTimeRows('hobby', '18:00', '19:00')}
         </div>
       </div>
       <button id="add-hobby-btn"
@@ -605,21 +643,10 @@
   function bindHobbies() {
     document.getElementById('add-hobby-btn').addEventListener('click', () => {
       const name  = document.getElementById('hobby-name').value.trim();
-      const day   = document.getElementById('hobby-day').value;
-      const start = document.getElementById('hobby-start').value;
-      const end   = document.getElementById('hobby-end').value;
-      const recurrence = document.getElementById('hobby-recurrence').value;
-      const recurrenceDate = document.getElementById('hobby-recurrence-date').value;
       if (!name) return;
-      if (recurrence !== 'weekly' && !recurrenceDate) {
-        window.components && window.components.showToast(t('recurrenceDateRequired'), 'warning');
-        return;
-      }
-      _data.hobbies.push({
-        id: uid(), name, day: recurrence === 'weekly' ? day : dayForDate(recurrenceDate), start, end, recurrence,
-        startDate: recurrence === 'biweekly' ? recurrenceDate : undefined,
-        date: recurrence === 'once' ? recurrenceDate : undefined,
-      });
+      const schedule = collectOnboardingSchedule('hobby');
+      if (!schedule) return;
+      _data.hobbies.push({ id: uid(), name, ...schedule });
       refreshHobbyList();
       document.getElementById('hobby-name').value = '';
     });
@@ -640,19 +667,106 @@
     });
   }
 
+  function selectedWeekdays(type) {
+    return Array.from(document.querySelectorAll(`#${type}-weekday-picker [data-day][aria-pressed="true"]`))
+      .map(button => button.dataset.day);
+  }
+
+  function _toggleWeekday(type, day) {
+    const button = document.querySelector(`#${type}-weekday-picker [data-day="${day}"]`);
+    const row = document.getElementById(`${type}-day-row-${day}`);
+    if (!button || !row) return;
+    const selected = button.getAttribute('aria-pressed') !== 'true';
+    button.setAttribute('aria-pressed', String(selected));
+    button.classList.toggle('bg-primary', selected);
+    button.classList.toggle('text-white', selected);
+    button.classList.toggle('border-primary', selected);
+    button.classList.toggle('bg-white', !selected);
+    button.classList.toggle('dark:bg-gray-800', !selected);
+    button.classList.toggle('border-gray-300', !selected);
+    button.classList.toggle('dark:border-gray-600', !selected);
+    button.classList.toggle('text-gray-600', !selected);
+    button.classList.toggle('dark:text-gray-300', !selected);
+    row.classList.toggle('hidden', !selected);
+  }
+
+  function collectOnboardingSchedule(type) {
+    const recurrence = document.getElementById(`${type}-recurrence`).value;
+    const recurrenceDate = document.getElementById(`${type}-recurrence-date`).value;
+    if (recurrence !== 'weekly' && !recurrenceDate) {
+      window.components && window.components.showToast(t('recurrenceDateRequired'), 'warning');
+      return null;
+    }
+
+    const days = recurrence === 'once' ? [dayForDate(recurrenceDate)] : selectedWeekdays(type);
+    if (!days.length) {
+      window.components && window.components.showToast(t('onboarding.chooseAtLeastOneDay'), 'warning');
+      return null;
+    }
+
+    const timesByDay = {};
+    let invalidTime = false;
+    days.forEach(day => {
+      const start = recurrence === 'once'
+        ? document.getElementById(`${type}-start`).value
+        : document.getElementById(`ob-${type}-start-${day}`).value;
+      const end = recurrence === 'once'
+        ? document.getElementById(`${type}-end`).value
+        : document.getElementById(`ob-${type}-end-${day}`).value;
+      const matchStart = /^([01]\d|2[0-3]):[0-5]\d$/.test(start);
+      const matchEnd = /^([01]\d|2[0-3]):[0-5]\d$/.test(end);
+      if (!matchStart || !matchEnd) {
+        invalidTime = true;
+        return;
+      }
+      const startMinutes = Number(start.slice(0, 2)) * 60 + Number(start.slice(3));
+      const endMinutes = Number(end.slice(0, 2)) * 60 + Number(end.slice(3));
+      if (endMinutes <= startMinutes) {
+        invalidTime = true;
+        return;
+      }
+      timesByDay[day] = { start, end };
+    });
+    if (invalidTime) {
+      window.components && window.components.showToast(t('invalidTime'), 'warning');
+      return null;
+    }
+
+    const firstDay = days[0];
+    const firstTime = timesByDay[firstDay];
+    const startDate = recurrence === 'once' || recurrence === 'biweekly'
+      ? recurrenceDate
+      : localDateString(new Date());
+    const rule = {
+      freq: recurrence === 'once' ? 'none' : 'weekly',
+      interval: recurrence === 'biweekly' ? 2 : 1,
+      byDay: recurrence === 'once' ? [] : days,
+      timesByDay: recurrence === 'once' ? {} : timesByDay,
+      end: { type: 'never' },
+      exceptions: [],
+      overrides: {},
+      startDate,
+    };
+    return {
+      day: firstDay,
+      start: firstTime.start,
+      end: firstTime.end,
+      recurrence: rule,
+      startDate,
+      date: recurrence === 'once' ? recurrenceDate : undefined,
+    };
+  }
+
   function _updateRecurrenceDate(type) {
     const recurrence = document.getElementById(`${type}-recurrence`).value;
     const dateInput = document.getElementById(`${type}-recurrence-date`);
     document.getElementById(`${type}-recurrence-date-wrap`).classList.toggle('hidden', recurrence === 'weekly');
     dateInput.required = recurrence !== 'weekly';
+    document.getElementById(`${type}-weekday-wrap`).classList.toggle('hidden', recurrence === 'once');
+    document.getElementById(`${type}-day-times`).classList.toggle('hidden', recurrence === 'once');
+    document.getElementById(`${type}-single-time-wrap`).classList.toggle('hidden', recurrence !== 'once');
     const today = new Date();
     dateInput.min = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-    if (recurrence !== 'weekly' && dateInput.value) _setRecurrenceDate(type);
-  }
-
-  function _setRecurrenceDate(type) {
-    const date = document.getElementById(`${type}-recurrence-date`).value;
-    if (date) document.getElementById(`${type}-day`).value = dayForDate(date);
   }
 
   /* ─── Step 5: Ready ─── */
@@ -822,5 +936,5 @@
   }
 
   /* ─── Export ─── */
-  window.onboardingUI = { render, _updateRecurrenceDate, _setRecurrenceDate };
+  window.onboardingUI = { render, _updateRecurrenceDate, _toggleWeekday };
 })();

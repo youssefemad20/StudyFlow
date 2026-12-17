@@ -29,14 +29,23 @@ const path = require('path');
 const PORT = process.env.PORT || 3000;
 
 const KNOWN_MODELS = [
-  'gemini-2.0-flash',
-  'gemini-2.0-flash-exp',
-  'gemini-1.5-flash-latest',
-  'gemini-1.5-flash',
-  'gemini-1.5-flash-002',
-  'gemini-1.5-flash-001',
-  'gemini-1.5-pro-latest',
-  'gemini-1.5-pro',
+  'gemini-flash-latest',
+  'gemini-flash-lite-latest',
+];
+
+const EXCLUDED_MODEL_PARTS = [
+  '-image',
+  '-tts',
+  'embedding',
+  'aqa',
+  '-live',
+  'computer-use',
+  'deep-research',
+  'veo',
+  'lyria',
+  'robotics',
+  'transcribe',
+  'customtools',
 ];
 
 let cachedDiscoveredModels = null;
@@ -59,17 +68,15 @@ async function getAvailableModels(apiKey) {
       if (Array.isArray(data.models)) {
         const supported = data.models
           .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-          .map(m => m.name.replace(/^models\//, ''));
+          .map(m => typeof m.name === 'string' ? m.name.replace(/^models\//, '') : '')
+          .filter(name => name.startsWith('gemini-') && !EXCLUDED_MODEL_PARTS.some(bad => name.includes(bad)));
 
-        if (supported.length > 0) {
-          supported.sort((a, b) => {
-            const aFlash = a.includes('flash') ? 0 : 1;
-            const bFlash = b.includes('flash') ? 0 : 1;
-            return aFlash - bFlash;
-          });
-          cachedDiscoveredModels = supported;
+        if (supported.length) {
+          supported.sort((a, b) => Number(!a.includes('flash')) - Number(!b.includes('flash')));
+          const candidates = [...new Set([...supported, ...KNOWN_MODELS])].slice(0, 5);
+          cachedDiscoveredModels = candidates;
           lastDiscoveryTime = now;
-          return supported;
+          return candidates;
         }
       }
     }
@@ -81,7 +88,7 @@ async function getAvailableModels(apiKey) {
 }
 
 const SYSTEM_PROMPT =
-  "You are a study planner for a student. You receive the student's schedule as JSON and a request. Reply ONLY with valid JSON in the required format. Do not overlap with school hours, hobbies, or existing tasks. Keep daily study load realistic and include breaks. Write task titles in the same language as the student's request.";
+  "You are a study planner for a student. Classify explicitly scheduled exams as exams, and study sessions, revision, homework, reminders, and other actions as tasks. Never add an exam itself as a task. If the student mentions an exam and asks for preparation or a study plan, include the exam in exams and create the preparation sessions as tasks. Reply ONLY with valid JSON in the required format. Do not overlap tasks with school hours, hobbies, exams, or existing tasks. Keep daily study load realistic and include breaks. Write titles in the same language as the student's request.";
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -98,30 +105,15 @@ const PUBLIC_EXTENSIONS = new Set(['.html', '.js', '.json', '.css', '.svg', '.pn
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// Rate limiter
-const ipRequests = new Map();
-function checkRateLimit(req) {
-  const ip = req.socket.remoteAddress || 'unknown';
-  const now = Date.now();
-  let record = ipRequests.get(ip);
-  if (!record || now - record.windowStart > 60000) {
-    record = { windowStart: now, count: 1 };
-    ipRequests.set(ip, record);
-    return true;
-  }
-  record.count++;
-  return record.count <= 40;
-}
-
 // ── Handle /api/generate ───────────────────────────────────────────────────
 async function handleApiGenerate(req, res) {
-  if (!checkRateLimit(req)) {
-    res.writeHead(429, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'RATE_LIMIT_EXCEEDED', message: 'Too many requests.' }));
-    return;
-  }
+  const allowedOrigin = process.env.ALLOWED_ORIGIN || '*';
+  const requestOrigin = req.headers.origin || '';
+  const corsOrigin = (allowedOrigin === '*' || allowedOrigin === requestOrigin)
+    ? (requestOrigin || allowedOrigin)
+    : allowedOrigin;
 
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Origin', corsOrigin);
   res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
@@ -185,7 +177,32 @@ async function handleApiGenerate(req, res) {
 ${JSON.stringify(studentSchedule, null, 2)}
 
 Student Request:
-${userRequest}`;
+${userRequest}
+
+Remember:
+Reply ONLY with valid JSON in this exact structure (either array may be empty):
+{
+  "tasks": [
+    {
+      "title": "Task title (in the language of the student's request)",
+      "day": "YYYY-MM-DD",
+      "start_time": "HH:MM",
+      "duration_minutes": 60,
+      "subject": "Subject name"
+    }
+  ],
+  "exams": [
+    {
+      "title": "Exam title",
+      "subject": "Subject name",
+      "date": "YYYY-MM-DD",
+      "time": "HH:MM or empty string if unknown",
+      "location": "Location or empty string",
+      "importance": 1,
+      "notes": "Optional notes"
+    }
+  ]
+}`;
 
       const payload = {
         system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
@@ -199,7 +216,7 @@ ${userRequest}`;
 
       for (const model of candidateModels) {
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-        let retryCount = 1;
+        let retryCount = 2;
         for (let attempt = 0; attempt <= retryCount; attempt++) {
           try {
             const controller = new AbortController();
@@ -224,29 +241,39 @@ ${userRequest}`;
             }
 
             if (geminiRes.status === 503 && attempt < retryCount) {
-              await sleep(1000);
+              await sleep(800 * Math.pow(2, attempt));
               continue;
             }
             if (geminiRes.status === 429) {
               lastError = 'RATE_LIMIT_EXCEEDED';
               break;
             }
-            lastError = 'Upstream error';
+            const errBody = await geminiRes.text().catch(() => '');
+            lastError = errBody ? errBody.slice(0, 200) : `HTTP ${geminiRes.status}`;
             break;
           } catch (err) {
             lastError = err.message;
             if (attempt < retryCount) {
-              await sleep(1000);
+              await sleep(800 * Math.pow(2, attempt));
               continue;
             }
           }
         }
       }
 
+      if (lastStatus === 429 || lastError === 'RATE_LIMIT_EXCEEDED') {
+        res.writeHead(429, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          error: 'RATE_LIMIT_EXCEEDED',
+          message: 'Too many requests right now, please try again in a minute'
+        }));
+        return;
+      }
+
       res.writeHead(lastStatus || 500, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         error: 'PROXY_REQUEST_FAILED',
-        message: 'The AI service encountered an error. Please try again later.'
+        message: lastError || 'The AI service encountered an error. Please try again later.'
       }));
     } catch (parseErr) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -310,7 +337,7 @@ const server = http.createServer((req, res) => {
   // Security headers on all responses
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://generativelanguage.googleapis.com;");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https:;");
 
   const urlObj = new URL(req.url, 'http://localhost');
   if (urlObj.pathname === '/api/generate') {

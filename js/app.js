@@ -25,6 +25,7 @@
   function registerUIModules() {
     if (!window.ui) window.ui = {};
     window.ui.dashboard  = window.dashboardUI;
+    window.ui.ai         = window.aiAssistant;
     window.ui.schedule   = window.scheduleUI;
     window.ui.tasks      = window.tasksUI;
     window.ui.exams      = window.examsUI;
@@ -85,7 +86,7 @@
   // ─── Determine Initial Page ─────────────────────────────────────────────────
   function getInitialPage() {
     const hash = window.location.hash.replace('#', '').trim().toLowerCase();
-    const validPages = ['dashboard', 'schedule', 'tasks', 'exams', 'pomodoro', 'stats', 'settings'];
+    const validPages = ['dashboard', 'ai', 'schedule', 'tasks', 'exams', 'pomodoro', 'stats', 'settings'];
     if (validPages.includes(hash)) {
       return hash;
     }

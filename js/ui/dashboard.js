@@ -309,20 +309,35 @@ ${t('dashboard.dayStreak')}</div>
           <ul class="space-y-2">
             ${exams.map(exam => {
               const days = daysUntil(exam.date);
-              const urgency = days <= 1 ? 'bg-[var(--color-primary)]' : days <= 3 ? 'bg-[var(--color-secondary)]' : 'bg-[var(--text-muted)]';
+              let isDone = exam.done === true;
+              if (!isDone && exam.done !== false && days === 0 && exam.time) {
+                const m = /^(\d{1,2}):(\d{2})$/.exec(exam.time);
+                if (m) {
+                  const now = new Date();
+                  if (Number(m[1]) * 60 + Number(m[2]) <= now.getHours() * 60 + now.getMinutes()) {
+                    isDone = true;
+                  }
+                }
+              }
+              const urgency = isDone
+                ? 'bg-emerald-600'
+                : days <= 1 ? 'bg-[var(--color-primary)]' : days <= 3 ? 'bg-[var(--color-secondary)]' : 'bg-[var(--text-muted)]';
               const subj = (data.subjects || []).find(s => s.id === exam.subjectId || s.name === exam.subject);
               const subjName = subj ? ((window.curriculum && window.curriculum.subjectDisplayName(subj, lang)) || subj.name) : (exam.subject || 'Exam');
               const title = exam.title || subjName;
               const color = subj ? subj.color : 'var(--color-primary)';
+              const badgeText = isDone
+                ? `✓ ${t('exams_passed') || 'انتهى'}`
+                : (days === 0 ? t('dashboard.today') : days === 1 ? t('dashboard.tomorrow') : `${days}d`);
               return `
-                <li class="flex items-center gap-3 p-2 rounded-lg hover:bg-[var(--bg-muted)] dark:hover:bg-[var(--bg-muted)] transition-colors">
+                <li class="flex items-center gap-3 p-2 rounded-lg hover:bg-[var(--bg-muted)] dark:hover:bg-[var(--bg-muted)] transition-colors ${isDone ? 'opacity-70' : ''}">
                   <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color}"></span>
                   <div class="flex-1 min-w-0">
-                    <div class="text-sm font-medium text-[var(--text-base)] dark:text-[var(--color-cream)] truncate">${title}</div>
-                    <div class="text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)]">${window.components ? window.components.formatDate(exam.date) : exam.date}</div>
+                    <div class="text-sm font-medium text-[var(--text-base)] dark:text-[var(--color-cream)] truncate ${isDone ? 'line-through' : ''}">${title}</div>
+                    <div class="text-xs text-[var(--text-muted)] dark:text-[var(--text-muted)]">${window.components ? window.components.formatDate(exam.date) : exam.date}${exam.time ? ' · ' + window.components.formatTime(exam.time) : ''}</div>
                   </div>
                   <span class="px-2.5 py-0.5 rounded-md text-xs font-bold text-white shrink-0 ${urgency}">
-                    ${days === 0 ? t('dashboard.today') : days === 1 ? t('dashboard.tomorrow') : `${days}d`}
+                    ${badgeText}
                   </span>
                 </li>`;
             }).join('')}
@@ -365,9 +380,13 @@ ${t('dashboard.dayStreak')}</div>
       }
     });
 
-    // Wire AI Assistant Banner Button
+    // Wire AI Assistant Banner Button -> navigate to dedicated single page
     main.querySelector('#dash-ai-btn')?.addEventListener('click', () => {
-      if (window.aiAssistant) window.aiAssistant.open();
+      if (window.state && typeof window.state.navigate === 'function') {
+        window.state.navigate('ai');
+      } else if (window.aiAssistant) {
+        window.aiAssistant.open();
+      }
     });
 
     // Render FAB

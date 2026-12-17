@@ -129,34 +129,50 @@
       return true;
     });
     allLessons.forEach(lesson => {
+      const rule = window.recurrence
+        ? window.recurrence.normalizeRecurrence(lesson)
+        : { freq: lesson.recurrence === 'once' ? 'none' : 'weekly', byDay: [lesson.day], timesByDay: {} };
       const occurs = dateStr
         ? window.state && window.state._occursOn && window.state._occursOn(lesson, dateStr)
-        : lesson.day === dow && (lesson.recurrence || 'weekly') !== 'once';
+        : rule.freq !== 'none' && (rule.freq === 'weekly'
+          ? rule.byDay.includes(dow)
+          : lesson.day === dow);
       if (occurs && lesson.id !== excludeId) {
+        const occurrence = dateStr && window.state && window.state._occurrenceFor
+          ? window.state._occurrenceFor(lesson, dateStr)
+          : { ...lesson, ...((rule.timesByDay && rule.timesByDay[dow]) || {}) };
         const subj = (data.subjects || []).find(s => s.id === lesson.subjectId || s.name === lesson.subject);
         const label = lesson.name || (subj ? `${subj.name} Lesson` : (lesson.subject || 'Lesson'));
         blocks.push({
           id: lesson.id,
           type: 'lesson',
           label,
-          start: toMinutes(lesson.start),
-          end: toMinutes(lesson.end),
+          start: toMinutes(occurrence.start),
+          end: toMinutes(occurrence.end),
         });
       }
     });
 
     // Hobbies
     (data.hobbies || []).forEach(hobby => {
+      const rule = window.recurrence
+        ? window.recurrence.normalizeRecurrence(hobby)
+        : { freq: hobby.recurrence === 'once' ? 'none' : 'weekly', byDay: [hobby.day], timesByDay: {} };
       const occurs = dateStr
         ? window.state && window.state._occursOn && window.state._occursOn(hobby, dateStr)
-        : hobby.day === dow && (hobby.recurrence || 'weekly') !== 'once';
+        : rule.freq !== 'none' && (rule.freq === 'weekly'
+          ? rule.byDay.includes(dow)
+          : hobby.day === dow);
       if (occurs && hobby.id !== excludeId) {
+        const occurrence = dateStr && window.state && window.state._occurrenceFor
+          ? window.state._occurrenceFor(hobby, dateStr)
+          : { ...hobby, ...((rule.timesByDay && rule.timesByDay[dow]) || {}) };
         blocks.push({
           id: hobby.id,
           type: 'hobby',
           label: hobby.name || 'Hobby',
-          start: toMinutes(hobby.start),
-          end: toMinutes(hobby.end),
+          start: toMinutes(occurrence.start),
+          end: toMinutes(occurrence.end),
         });
       }
     });

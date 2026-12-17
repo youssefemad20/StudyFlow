@@ -87,12 +87,13 @@
    * @param {string} page — one of: dashboard | schedule | tasks | exams | pomodoro | stats | settings
    */
   function navigate(page, options) {
-    const validPages = ['dashboard', 'schedule', 'tasks', 'exams', 'pomodoro', 'stats', 'settings', 'onboarding'];
+    const validPages = ['dashboard', 'ai', 'schedule', 'tasks', 'exams', 'pomodoro', 'stats', 'settings', 'onboarding'];
     if (!validPages.includes(page)) {
       console.warn(`[state] Unknown page: ${page}`);
       return;
     }
     current.page = page;
+    document.body.classList.toggle('ai-page-active', page === 'ai');
 
     // Highlight nav items
     document.querySelectorAll('[data-nav]').forEach(el => {

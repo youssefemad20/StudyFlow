@@ -8,16 +8,24 @@
  * Method: POST
  */
 
-// Preferred model candidate order for Google Gemini API
 const KNOWN_MODELS = [
-  'gemini-2.0-flash',
-  'gemini-2.0-flash-exp',
-  'gemini-1.5-flash-latest',
-  'gemini-1.5-flash',
-  'gemini-1.5-flash-002',
-  'gemini-1.5-flash-001',
-  'gemini-1.5-pro-latest',
-  'gemini-1.5-pro',
+  'gemini-flash-latest',
+  'gemini-flash-lite-latest',
+];
+
+const EXCLUDED_MODEL_PARTS = [
+  '-image',
+  '-tts',
+  'embedding',
+  'aqa',
+  '-live',
+  'computer-use',
+  'deep-research',
+  'veo',
+  'lyria',
+  'robotics',
+  'transcribe',
+  'customtools',
 ];
 
 async function getAvailableModels(apiKey) {
@@ -32,15 +40,12 @@ async function getAvailableModels(apiKey) {
       if (Array.isArray(data.models)) {
         const supported = data.models
           .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-          .map(m => m.name.replace(/^models\//, ''));
+          .map(m => typeof m.name === 'string' ? m.name.replace(/^models\//, '') : '')
+          .filter(name => name.startsWith('gemini-') && !EXCLUDED_MODEL_PARTS.some(bad => name.includes(bad)));
 
-        if (supported.length > 0) {
-          supported.sort((a, b) => {
-            const aFlash = a.includes('flash') ? 0 : 1;
-            const bFlash = b.includes('flash') ? 0 : 1;
-            return aFlash - bFlash;
-          });
-          return supported;
+        if (supported.length) {
+          supported.sort((a, b) => Number(!a.includes('flash')) - Number(!b.includes('flash')));
+          return [...new Set([...supported, ...KNOWN_MODELS])].slice(0, 5);
         }
       }
     }
@@ -52,7 +57,7 @@ async function getAvailableModels(apiKey) {
 
 // System prompt as specified in requirements
 const SYSTEM_PROMPT =
-  "You are a study planner for a student. You receive the student's schedule as JSON and a request. Reply ONLY with valid JSON in the required format. Do not overlap with school hours, hobbies, or existing tasks. Keep daily study load realistic and include breaks. Write task titles in the same language as the student's request.";
+  "You are a study planner for a student. Classify explicitly scheduled exams as exams, and study sessions, revision, homework, reminders, and other actions as tasks. Never add an exam itself as a task. If the student mentions an exam and asks for preparation or a study plan, include the exam in exams and create the preparation sessions as tasks. Reply ONLY with valid JSON in the required format. Do not overlap tasks with school hours, hobbies, exams, or existing tasks. Keep daily study load realistic and include breaks. Write titles in the same language as the student's request.";
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -132,7 +137,7 @@ Student Request:
 ${userRequest}
 
 Remember:
-Reply ONLY with valid JSON in this exact structure:
+Reply ONLY with valid JSON in this exact structure (either array may be empty):
 {
   "tasks": [
     {
@@ -141,6 +146,17 @@ Reply ONLY with valid JSON in this exact structure:
       "start_time": "HH:MM",
       "duration_minutes": 60,
       "subject": "Subject name"
+    }
+  ],
+  "exams": [
+    {
+      "title": "Exam title",
+      "subject": "Subject name",
+      "date": "YYYY-MM-DD",
+      "time": "HH:MM or empty string if unknown",
+      "location": "Location or empty string",
+      "importance": 1,
+      "notes": "Optional notes"
     }
   ]
 }`;

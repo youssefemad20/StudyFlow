@@ -8,6 +8,7 @@
   const FREQ = { NONE: 'none', DAILY: 'daily', WEEKLY: 'weekly', MONTHLY: 'monthly', YEARLY: 'yearly' };
   const DAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   const MAX_SPAN_DAYS = 1000;
+  const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
   function pad(n) { return String(n).padStart(2, '0'); }
 
@@ -56,6 +57,17 @@
 
     if (raw && typeof raw === 'object') {
       const freq = Object.values(FREQ).includes(raw.freq) ? raw.freq : defaultFreqFor(item, fallbackFreq);
+      const timesByDay = {};
+      if (raw.timesByDay && typeof raw.timesByDay === 'object') {
+        DAY_NAMES.forEach(day => {
+          const value = raw.timesByDay[day];
+          if (!value || typeof value !== 'object') return;
+          const times = {};
+          if (TIME_PATTERN.test(String(value.start || ''))) times.start = value.start;
+          if (TIME_PATTERN.test(String(value.end || ''))) times.end = value.end;
+          if (Object.keys(times).length) timesByDay[day] = times;
+        });
+      }
       return {
         freq,
         interval: Math.max(1, parseInt(raw.interval, 10) || 1),
@@ -67,6 +79,7 @@
         end: normalizeEnd(raw.end),
         exceptions: Array.isArray(raw.exceptions) ? raw.exceptions.slice() : [],
         overrides: (raw.overrides && typeof raw.overrides === 'object') ? raw.overrides : {},
+        timesByDay,
         startDate: raw.startDate || startDate,
       };
     }
@@ -80,6 +93,7 @@
       end: { type: 'never' },
       exceptions: [],
       overrides: {},
+      timesByDay: {},
       startDate,
     };
   }
@@ -187,9 +201,12 @@
 
   function occurrenceFor(item, dateStr) {
     const rule = normalizeRecurrence(item);
+    const date = parseDate(dateStr);
+    const dayTimes = date && rule.timesByDay[dayName(date)] || {};
     const override = (rule.overrides && rule.overrides[dateStr]) || {};
     return {
       ...item,
+      ...dayTimes,
       ...override,
       id: item.id,
       occurrenceDate: dateStr,
@@ -230,6 +247,7 @@
       byDay: (rule.byDay || []).slice(),
       exceptions: (rule.exceptions || []).slice(),
       overrides: { ...(rule.overrides || {}) },
+      timesByDay: Object.fromEntries(Object.entries(rule.timesByDay || {}).map(([day, times]) => [day, { ...times }])),
       end: { ...(rule.end || { type: 'never' }) },
     };
   }

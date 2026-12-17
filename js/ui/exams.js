@@ -52,13 +52,32 @@
     return exams.some(exam => exam.id !== excludeId && exam.subjectId === candidate.subjectId && exam.date === candidate.date && (exam.time || '') === candidate.time);
   }
 
-  function getCountdownBadge(dateStr) {
-    const diff = getDaysDiff(dateStr);
+  function isExamDone(exam) {
+    if (!exam) return false;
+    if (exam.done === true) return true;
+    if (exam.done === false) return false;
+    return isPastExam(exam.date, exam.time);
+  }
+
+  function getCountdownBadge(examOrDateStr) {
+    const exam = typeof examOrDateStr === 'object' && examOrDateStr !== null
+      ? examOrDateStr
+      : { date: examOrDateStr };
+    const diff = getDaysDiff(exam.date);
+    if (isExamDone(exam)) {
+      return {
+        text: `✓ ${t('exams.doneBadge') || t('exams_passed')}`,
+        colorClass: 'exam-done-badge font-bold',
+        diff,
+        isDone: true,
+      };
+    }
     if (diff < 0) {
       return {
-        text: t('exams_passed'),
-        colorClass: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
+        text: `✓ ${t('exams.doneBadge') || t('exams_passed')}`,
+        colorClass: 'exam-done-badge font-bold',
         diff,
+        isDone: true,
       };
     }
     if (diff === 0) {
@@ -112,7 +131,12 @@
     if (!main) return;
 
     const data = (window.storage && window.storage.getAll()) || {};
-    const exams = [...(data.exams || [])].sort((a, b) => new Date(a.date) - new Date(b.date));
+    const exams = [...(data.exams || [])].sort((a, b) => {
+      const aDone = isExamDone(a) ? 1 : 0;
+      const bDone = isExamDone(b) ? 1 : 0;
+      if (aDone !== bDone) return aDone - bDone;
+      return new Date(a.date) - new Date(b.date);
+    });
     const studySessions = data.studySessions || [];
     const subjects = data.subjects || [];
     const lang = (window.i18n && i18n.currentLang) || 'en';
@@ -163,19 +187,24 @@
     } else {
       html += `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">`;
       exams.forEach(exam => {
-        const subject = subjects.find(s => s.id === exam.subjectId) || { name: t('tasks_no_subject'), color: 'var(--color-primary)' };
+        const subject = subjects.find(s => s.id === exam.subjectId) || {
+          name: exam.subject || exam.title || t('tasks_no_subject'),
+          color: 'var(--color-primary)'
+        };
         const subjName = (window.curriculum && window.curriculum.subjectDisplayName(subject, lang)) || subject.name;
-        const badge = getCountdownBadge(exam.date);
+        const badge = getCountdownBadge(exam);
+        const done = Boolean(badge.isDone);
         const formattedDate = window.components ? window.components.formatDate(exam.date) : exam.date;
 
         html += `
-          <div class="exam-card bg-white dark:bg-[var(--bg-surface)] rounded-lg p-4 sm:p-5 border border-[var(--border-color)] relative flex flex-col justify-between group">
+          <div class="exam-card ${done ? 'exam-card-done' : ''} bg-white dark:bg-[var(--bg-surface)] rounded-lg p-4 sm:p-5 border border-[var(--border-color)] relative flex flex-col justify-between group">
             <div>
               <!-- Top row: subject pill + countdown badge -->
               <div class="flex items-start justify-between gap-2 mb-4">
-                <span class="inline-flex items-center px-2.5 py-1 rounded-md text-sm font-semibold text-white"
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm font-semibold text-white ${done ? 'line-through opacity-85' : ''}"
                       style="background-color: color-mix(in srgb, ${subject.color} 62%, #000)">
-                  ${subjName}
+                  ${done ? '<span>✓</span>' : ''}
+                  <span>${subjName}</span>
                 </span>
                 <span class="exam-countdown inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold ${badge.colorClass}">
                   ${badge.text}
@@ -184,7 +213,7 @@
 
               <!-- Date & Location -->
               <div class="space-y-1 mb-3">
-                <div class="text-sm font-bold font-display text-[var(--text-base)] dark:text-[var(--color-cream)] flex items-center gap-2">
+                <div class="text-sm font-bold font-display text-[var(--text-base)] dark:text-[var(--color-cream)] flex items-center gap-2 ${done ? 'opacity-80' : ''}">
                   <span>🗓️</span>
                   <span>${formattedDate}</span>
                   ${exam.time ? `<span class="text-xs font-normal text-[var(--text-muted)] dark:text-[var(--text-muted)]">⏰ ${window.components.formatTime(exam.time)}</span>` : ''}
@@ -211,15 +240,22 @@
             </div>
 
             <!-- Card Actions -->
-            <div class="flex items-center justify-end gap-2 pt-3 mt-3 border-t border-[var(--border-color)]">
-              <button data-edit-exam="${exam.id}"
-                class="btn-secondary">
-                ${t('btn_edit')}
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 mt-3 border-t border-[var(--border-color)]">
+              <button data-toggle-exam-done="${exam.id}"
+                class="${done ? 'btn-secondary' : 'exam-done-btn'}"
+                title="${done ? (t('exams.markUndone') || 'Reopen') : (t('exams.markDone') || 'Mark as done')}">
+                ${done ? `↺ ${t('exams.markUndone') || 'إعادة فتح'}` : `✓ ${t('exams.markDone') || 'تم الاختبار'}`}
               </button>
-              <button data-delete-exam="${exam.id}"
-                class="btn-danger">
-                ${t('btn_delete')}
-              </button>
+              <div class="flex items-center gap-2">
+                <button data-edit-exam="${exam.id}"
+                  class="btn-secondary">
+                  ${t('btn_edit')}
+                </button>
+                <button data-delete-exam="${exam.id}"
+                  class="btn-danger">
+                  ${t('btn_delete')}
+                </button>
+              </div>
             </div>
           </div>
         `;
@@ -418,6 +454,27 @@
     // Add exam buttons
     document.getElementById('btn-add-exam')?.addEventListener('click', () => openAddModal());
     document.getElementById('btn-add-exam-empty')?.addEventListener('click', () => openAddModal());
+
+    // Toggle exam done
+    document.querySelectorAll('[data-toggle-exam-done]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-toggle-exam-done');
+        const exams = (window.storage && window.storage.get('exams')) || [];
+        const target = exams.find(ex => ex.id === id);
+        if (!target) return;
+        const currentlyDone = isExamDone(target);
+        target.done = !currentlyDone;
+        window.storage.set('exams', exams);
+        if (window.components) {
+          window.components.showToast(
+            target.done ? (t('exams.toastMarkedDone') || 'تم تحديد الاختبار كمنتهي ✓') : (t('exams.toastMarkedUndone') || 'تمت إعادة فتح الاختبار'),
+            target.done ? 'success' : 'info'
+          );
+        }
+        render();
+      });
+    });
 
     // Edit exam
     document.querySelectorAll('[data-edit-exam]').forEach(btn => {
@@ -776,7 +833,7 @@
           window.components.showToast(t('exams.selectDateShort'), 'warning');
           return false;
         }
-        if (isPastExam(date, time)) {
+        if ((date !== exam.date || time !== (exam.time || '')) && isPastExam(date, time)) {
           window.components.showToast(t('exams.dateInPast'), 'warning');
           return false;
         }

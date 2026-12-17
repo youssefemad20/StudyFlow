@@ -23,6 +23,7 @@
 
   <!-- Tailwind CSS (compiled; rebuild with: npm run build:css) -->
   <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/ai-assistant.css" />
 
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -347,7 +348,8 @@
     body.onboarding-active #bottom-nav,
     body.onboarding-active #mobile-sidebar-toggle,
     body.onboarding-active #sidebar-backdrop,
-    body.onboarding-active #quick-add-fab { display: none !important; }
+    body.onboarding-active #quick-add-fab,
+    body.onboarding-active #ai-assistant-fab { display: none !important; }
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -435,7 +437,39 @@
       font-weight: 600;
     }
     .exam-importance.importance-3 { border-color: var(--color-primary-border); background: var(--color-primary-light); color: var(--color-primary); }
-    .exam-card { min-height: 12rem; }
+    .exam-card { min-height: 12rem; transition: opacity 0.2s ease, border-color 0.2s ease; }
+    .exam-card.exam-card-done {
+      border-color: rgb(16 185 129 / 0.45) !important;
+      background-color: rgb(236 253 245 / 0.45) !important;
+      opacity: 0.88;
+    }
+    html.dark .exam-card.exam-card-done {
+      border-color: rgb(16 185 129 / 0.35) !important;
+      background-color: rgb(6 78 59 / 0.22) !important;
+    }
+    .exam-done-badge {
+      background-color: #059669 !important;
+      color: #ffffff !important;
+      border: 1px solid #047857;
+    }
+    .exam-done-btn {
+      display: inline-flex;
+      min-height: 2.625rem;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid rgb(16 185 129 / 0.45);
+      color: #047857;
+      background: rgb(16 185 129 / 0.1);
+      transition: background-color 0.15s ease;
+    }
+    .exam-done-btn:hover { background: rgb(16 185 129 / 0.2); }
+    html.dark .exam-done-btn { color: #6ee7b7; border-color: rgb(110 231 183 / 0.35); background: rgb(6 78 59 / 0.35); }
     .exams-page input:not([type="checkbox"]), .exams-page select, .exams-page textarea {
       min-height: 2.625rem;
       border-radius: var(--radius-sm);
@@ -461,10 +495,25 @@
       width: 100%;
       padding-inline: 1rem;
     }
-    #main-content > * {
+    #main-content > :not(.fixed):not([role="dialog"]) {
       margin-inline: auto;
       max-width: 72rem;
       width: 100%;
+    }
+    #main-content > .fixed,
+    #task-modal,
+    #settings-reset-modal,
+    #school-modal,
+    #lesson-modal,
+    #hobby-modal,
+    #event-detail-modal,
+    #modal-overlay {
+      max-width: none !important;
+      margin: 0 !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      z-index: 900 !important;
     }
     #sidebar-nav {
       width: 14rem;

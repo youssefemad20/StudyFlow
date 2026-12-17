@@ -161,20 +161,7 @@ npx serve .
 
 ## 🧪 Automated Tests
 
-```bash
-npm install
-npx playwright install chromium   # once
-npm run build:css                 # ensure css/app.css is current
-npm test
-```
-
-Windows (custom browser cache):
-```powershell
-$env:PLAYWRIGHT_BROWSERS_PATH="C:\Users\<you>\AppData\Local\ms-playwright"
-npx playwright test --reporter=list
-```
-
-115 tests cover: security audit (CSP/XSS/proxy), time-scan (no raw 24h rendering), date/time rules (B3), timestamp pomodoro (B4), persistence/export/import (B5), PWA/offline (B6), AI assistant (mocked API), scheduler planner, curriculum paths (all stage/grade/system/track/elective combinations), accessible confirm dialogs, axe accessibility + responsive + perf (B10, incl. axe-core), and fresh/returning-user final pass. Tests run headless against `http://localhost:3000` (config starts `node server.js` if needed) with `ar-EG` locale, `Africa/Cairo` timezone, workers=1, and service workers blocked.
+Automated Playwright tests were used during development and have been removed from this repo. The app itself is unchanged.
 
 ---
 
